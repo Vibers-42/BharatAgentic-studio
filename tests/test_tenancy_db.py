@@ -528,7 +528,8 @@ def test_migration_is_recorded_once_and_rerun_is_a_no_op(app):
     from app import migrations
     from app.config import settings
     assert migrations.run(settings.database_url, settings.upload_dir) == []
-    assert sql("SELECT version FROM schema_migrations ORDER BY version") == [("0001",), ("0002",), ("0003",)]
+    # Every migration module is recorded exactly once (read from the folder, so new migrations need no change here).
+    assert sql("SELECT version FROM schema_migrations ORDER BY version") == [(v,) for v, _ in migrations.pending_modules()]
 
 
 def test_legacy_data_is_quarantined_until_an_operator_assigns_it(app):

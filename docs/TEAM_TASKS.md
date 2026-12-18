@@ -1,5 +1,8 @@
 # Hackathon tasks: six people, six tasks
 
+This is the short brief. The full design of each task (tables, endpoints, steps, tests, timeline and the
+contracts between tasks) is in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+
 Each task is independent: its own branch, mostly its own files, and its own database migration number, so the six
 branches merge without fighting each other. Every task ends with a short demo that works in the running app.
 
