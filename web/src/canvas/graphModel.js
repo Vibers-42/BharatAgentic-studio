@@ -18,15 +18,17 @@ export const NODE_KINDS = {
   repo: { type: "source_repo", label: "GitHub repo", group: "source", config: { url: "" } },
   calculator: { type: "tool_calculator", label: "Calculator", group: "tool", config: {} },
   mcp: { type: "tool_mcp", label: "MCP tool", group: "tool", config: { server: "orders-db", mode: "read_only" } },
+  database: { type: "tool_sql", label: "Database", group: "tool", config: {} },
 };
 
-export const PALETTE = ["pdf", "url", "repo", "calculator", "mcp"];
+export const PALETTE = ["pdf", "url", "repo", "calculator", "database", "mcp"];
 
 export function kindOf(type, config = {}) {
   if (type === "source_doc") return "url" in config ? "url" : "pdf";
   if (type === "source_repo") return "repo";
   if (type === "tool_calculator") return "calculator";
   if (type === "tool_mcp") return "mcp";
+  if (type === "tool_sql") return "database";
   return type;
 }
 
@@ -197,6 +199,8 @@ export function summary(type, config = {}) {
       return `${config.server || "?"} · ${config.mode || "no mode"}`;
     case "tool_calculator":
       return "exact arithmetic";
+    case "tool_sql":
+      return config.name ? `${config.name}${config.allow_write ? " · writes with approval" : " · read-only"}` : "choose a database";
     default:
       return "";
   }

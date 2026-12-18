@@ -4,6 +4,7 @@
 // Costs are estimates from prices.json, not a bill.
 import { useState } from "react";
 import { inr, secs, splitCitations, usd, toolArgs } from "./format.js";
+import { ResultTable } from "./Databases.jsx";
 import Icon from "./Icon.jsx";
 
 function costText(cost) {
@@ -43,12 +44,19 @@ export function ToolCalls({ calls }) {
     <ul className="tool-calls" aria-label="Tool calls">
       {calls.map((t, i) => (
         <li key={i} className={t.pending ? "pending" : t.ok ? "ok" : "err"}>
-          <Icon name={t.tool === "calculator" ? "calculator" : "mcp"} size={14} />
-          <span className="mono">{t.tool}({toolArgs(t.args)})</span>
+          <Icon name={t.tool === "calculator" ? "calculator" : t.tool?.startsWith("sql_") ? "database" : "mcp"} size={14} />
+          <span className="mono">{t.tool?.startsWith("sql_") ? t.tool : `${t.tool}(${toolArgs(t.args)})`}</span>
           {t.pending ? <span className="muted">running…</span> : t.ok ? (
             <span className="tool-out mono" title={t.output}>→ {t.tool === "calculator" ? t.output.split(" = ").pop() : "result returned"}</span>
           ) : <span className="tool-out err" title={t.error}>✕ {t.error}</span>}
           {t.ms !== undefined && <span className="muted small">{secs(t.ms)}</span>}
+          {t.tool?.startsWith("sql_") && t.args?.sql && (
+            <details className="sql-detail" open={!!t.table}>
+              <summary>SQL and rows</summary>
+              <pre className="mono sql-code">{t.args.sql}</pre>
+              {t.table && <ResultTable {...t.table} />}
+            </details>
+          )}
         </li>
       ))}
     </ul>

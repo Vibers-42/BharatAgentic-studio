@@ -730,3 +730,22 @@ details.event-log[open] > summary::before { content: "▾ "; }
 /* The builder stays mounted while another tab is open (App.jsx keep-alive), so its work is not lost */
 .keep-alive { display: contents; }
 .keep-alive[hidden] { display: none; }
+
+/* Databases (Knowledge page) and SQL results */
+.chip-icon.kind-db { color: var(--g-tool); background: color-mix(in srgb, var(--g-tool) 14%, transparent); border-color: transparent; }
+.db-section { margin-top: 28px; }
+.db-section .section-head { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: flex-end; }
+.db-section h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 1.15rem; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.table-chips { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 4px; }
+.result-table-wrap { overflow-x: auto; max-width: 100%; }
+.result-table { border-collapse: collapse; font-size: 0.82rem; min-width: 50%; }
+.result-table th, .result-table td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; white-space: nowrap; }
+.result-table th { background: var(--surface-2, rgba(127, 127, 127, 0.08)); font-weight: 600; }
+.sql-detail { flex-basis: 100%; margin-top: 4px; }
+.sql-detail summary { cursor: pointer; font-size: 0.8rem; color: var(--muted, inherit); }
+.sql-code { white-space: pre-wrap; word-break: break-word; font-size: 0.8rem; padding: 6px 8px; margin: 6px 0; border-radius: 6px; background: var(--surface-2, rgba(127, 127, 127, 0.08)); }
+.tool-calls li { flex-wrap: wrap; }
+.tool-calls li .sql-detail { flex: 1 1 100%; min-width: 0; }
+.tool-calls li .sql-code { white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible; }
+.db-section .check-row select { margin-left: 6px; }

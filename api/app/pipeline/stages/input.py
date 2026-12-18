@@ -29,13 +29,14 @@ def detect_language(text: str) -> str | None:
 ROMAN_WORDS = {
     "te": {"cheppu", "cheppandi", "gurinchi", "enti", "emiti", "ela", "ekkada", "eppudu", "enta", "entha",
            "kavali", "unnayi", "ledu", "naaku", "naku", "meeru", "nenu", "chesthe", "cheyali", "vastundi", "untundi",
-           "emi", "evaru", "inka", "mari", "andi"},
+           "emi", "evaru", "inka", "mari", "andi", "enni", "repu", "ninna", "ivala", "eroju", "undi", "unnai",
+           "evari", "chupinchu"},
     "hi": {"kya", "hai", "hain", "kaise", "kaun", "batao", "bataiye", "kitna", "kitne", "kab", "kahan", "mujhe",
            "mera", "meri", "nahi", "kyun", "kyon", "milega", "chahiye", "aap", "tum", "ke", "ki", "ka", "ko", "se",
-           "mein", "liye", "hoga"},
+           "mein", "liye", "hoga", "kitni", "aaj", "dikhao", "wale", "hua", "hue"},
 }
-ROMAN_STRONG = {"te": {"cheppu", "cheppandi", "gurinchi", "emiti", "vastundi"},
-                "hi": {"batao", "bataiye", "kitna", "milega", "chahiye", "kaise"}}
+ROMAN_STRONG = {"te": {"cheppu", "cheppandi", "gurinchi", "emiti", "vastundi", "enni", "unnayi", "chupinchu"},
+                "hi": {"batao", "bataiye", "kitna", "kitne", "kitni", "milega", "chahiye", "kaise", "dikhao"}}
 
 
 def romanized_language(text: str) -> str | None:

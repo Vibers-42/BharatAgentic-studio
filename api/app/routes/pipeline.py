@@ -33,7 +33,7 @@ from ..tools import approvals
 from ..pipeline.engine import run_pipeline
 from ..pipeline.graph import MODELS, SOURCE_TYPES, Graph
 from ..pipeline.validate import validate_graph
-from .graphs import check_sources, source_refs
+from .graphs import check_connections, check_sources, source_refs
 
 router = APIRouter(prefix="/pipeline")
 
@@ -141,12 +141,12 @@ def validate(graph: Graph, project_id: int | None = None, user: User = Depends(c
     errors = validate_graph(graph)
     if project_id is not None:
         require_project(user, project_id)
-        errors += check_sources(graph, project_id)
+        errors += check_sources(graph, project_id) + check_connections(graph, project_id)
     return {"valid": not errors, "errors": errors}
 
 
 def project_chat_graph(project_id: int) -> Graph:
-    """The default project chat: the five blocks, every ready source of the project, and the calculator."""
+    """The default project chat: the five blocks, every ready source and database of the project, and the calculator."""
     ready = knowledge.ready_sources(project_id)
     nodes = [{"id": "n1", "type": "input", "config": {}},
              {"id": "n2", "type": "guardrails", "config": {"block": ["empty", "abuse", "off_topic"]}},
@@ -156,6 +156,11 @@ def project_chat_graph(project_id: int) -> Graph:
              {"id": "calc", "type": "tool_calculator", "config": {}}]
     edges = [{"from": "n1", "to": "n2"}, {"from": "n2", "to": "n3"}, {"from": "n3", "to": "n4"}, {"from": "n4", "to": "n5"},
              {"from": "calc", "to": "n4"}]
+    with get_conn() as conn:  # every database of the project, read-only (writes only through an agent that allows them)
+        dbs = conn.execute("SELECT id, name FROM db_connections WHERE project_id = %s ORDER BY id", (project_id,)).fetchall()
+    for cid, name in dbs:
+        nodes.append({"id": f"db_{cid}", "type": "tool_sql", "config": {"connection_ref": cid, "name": name}})
+        edges.append({"from": f"db_{cid}", "to": "n4"})
     for sid, info in ready.items():
         node = f"source_{sid}"
         nodes.append({"id": node, "type": "source_repo" if info["kind"] == "repo" else "source_doc",
@@ -244,7 +249,7 @@ def run(req: RunRequest, stream: bool = True, user: User = Depends(current_user)
     if conversation and conversation["graph_id"] != req.graph_id:
         raise HTTPException(400, "This conversation belongs to another agent (or to the project chat).")
 
-    errors = validate_graph(graph) + check_sources(graph, project_id)
+    errors = validate_graph(graph) + check_sources(graph, project_id) + check_connections(graph, project_id)
     if errors:
         raise HTTPException(422, {"message": "The pipeline graph is not valid.", "errors": errors})
     source_map = _source_map(graph, project_id)

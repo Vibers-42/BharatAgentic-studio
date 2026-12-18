@@ -20,7 +20,10 @@ PLANNER_SYSTEM = (
     '{"calls": [{"node_id": "<id>", "tool": "<tool name>", "args": {...}}]}\n'
     'Use {"calls": []} when no tool is needed. Use at most 3 calls. Use only the tools listed, with the exact '
     "node_id and tool name. For the calculator, write one arithmetic expression with the actual numbers "
-    "(take numbers from the question and the sources, e.g. '1200 * 80%')."
+    "(take numbers from the question and the sources, e.g. '1200 * 80%'). For a database tool, write one SQL "
+    "statement using only the listed tables and columns; filter, join, count or sum in SQL instead of fetching "
+    "everything, and use the date given below for words like today, tomorrow or this week. When the user asks to change data "
+    "and a tool that changes data is listed, plan that call: a person approves it before anything runs."
 )
 
 
@@ -29,6 +32,16 @@ def plan_prompt(question: str, tools: list[dict], sources: list[str]) -> str:
     for t in tools:
         if t.get("tool"):
             lines.append(f'- node_id "{t["node_id"]}", tool "{t["tool"]}", args {json.dumps(t["args"])}: {t["description"]}')
+    if any(t.get("tool") in ("sql_query", "sql_execute") for t in tools):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        from datetime import timedelta
+        today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+        day = timedelta(days=1)
+        lines += ["", f"Today is {today.isoformat()} ({today.strftime('%A')}); tomorrow is {(today + day).isoformat()}; "
+                      f"yesterday was {(today - day).isoformat()}. Dates in the database are YYYY-MM-DD text. "
+                      "Telugu: ivala/eroju = today, repu = tomorrow, ninna = yesterday. Hindi: aaj = today, kal = "
+                      "tomorrow (or yesterday when the question is about the past)."]
     if sources:
         lines += ["", "Sources (for numbers you may need):"] + [f"- {s[:400]}" for s in sources[:4]]
     lines += ["", f"Question: {question}", "", "JSON:"]

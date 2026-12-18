@@ -11,7 +11,7 @@ from psycopg_pool import PoolTimeout
 
 from .db import close_db, init_db
 from .auth import current_user
-from .routes import auth, conversations, graphs, health, models, orgs, pipeline, projects, sources, tools, usage
+from .routes import auth, conversations, databases, graphs, health, models, orgs, pipeline, projects, sources, tools, usage
 
 
 @asynccontextmanager
@@ -48,6 +48,7 @@ app.include_router(auth.router)
 app.include_router(orgs.router)
 app.include_router(projects.router)
 app.include_router(sources.router)
+app.include_router(databases.router)
 app.include_router(graphs.router)
 app.include_router(pipeline.router)
 app.include_router(conversations.router)

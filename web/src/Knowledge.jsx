@@ -8,6 +8,7 @@ import { api, upload } from "./api.js";
 import { useConfirm } from "./App.jsx";
 import { timeAgo } from "./format.js";
 import Icon from "./Icon.jsx";
+import Databases from "./Databases.jsx";
 
 const ACCEPT = ".pdf,.txt,.md,.markdown,.docx,.csv,.xlsx";
 const KIND_ICON = { pdf: "pdf", url: "url", repo: "repo", text: "pdf", markdown: "pdf", docx: "pdf", csv: "dashboard", xlsx: "dashboard" };
@@ -134,6 +135,7 @@ export default function Knowledge({ project, reloadProjects }) {
           </ul>
         )}
       </div>
+      <Databases project={project} />
       {dialog}
     </section>
   );

@@ -89,6 +89,11 @@ def validate_graph(graph: Graph) -> list[dict]:
         if server not in MCP_SERVERS:
             errors.append(_error("unknown_mcp_server", f"MCP tool '{n.id}' uses server '{server}', which this api "
                                  f"does not know. Use one of: {', '.join(MCP_SERVERS)}.", n.id))
+    for n in graph.of_type("tool_sql"):
+        ref = n.config.get("connection_ref")
+        if not isinstance(ref, int) or isinstance(ref, bool):
+            errors.append(_error("sql_no_connection", f"Database tool '{n.id}' has no database picked. Choose one of "
+                                 "the project's databases in its settings.", n.id))
     lang = main["agent"][0].config.get("language")
     if lang is not None and lang not in LANGUAGES:
         errors.append(_error("bad_language", f"Agent language '{lang}' is not supported. "

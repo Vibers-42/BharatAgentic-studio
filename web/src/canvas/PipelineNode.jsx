@@ -15,7 +15,7 @@ const STATUS_TEXT = {
 
 const KIND_ICON = {
   input: "input", guardrails: "guardrails", router: "router", agent: "agent", output: "output",
-  pdf: "pdf", url: "url", repo: "repo", calculator: "calculator", mcp: "mcp",
+  pdf: "pdf", url: "url", repo: "repo", calculator: "calculator", mcp: "mcp", database: "database",
 };
 
 function SourceLine({ data }) {
@@ -37,7 +37,7 @@ function ToolLine({ data }) {
   if (!t) return null;
   if (t.pending) return <span className="node-line running">Calling {t.tool}…</span>;
   return t.ok ? (
-    <span className="node-line ok mono" title={t.output}>{t.tool === "calculator" ? t.output : `${t.tool} ✓`}</span>
+    <span className="node-line ok mono" title={t.output}>{t.tool === "calculator" ? t.output : t.table ? (t.table.changed != null ? `${t.table.changed} row(s) changed` : `${t.table.rows.length}${t.table.truncated ? "+" : ""} row(s)`) : `${t.tool} ✓`}</span>
   ) : (
     <span className="node-line err" title={t.error}><Icon name="alert" size={13} /> {t.error}</span>
   );

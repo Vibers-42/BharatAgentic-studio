@@ -133,7 +133,7 @@ def _use_tools(ctx: RunContext, node: Node, relevant: list[Chunk]) -> Iterator[d
         yield {"type": "tool_call", "stage": "agent", "node_id": call.node_id, "tool": call.tool, "args": call.args}
         spec = next((t for t in offered if t.get("node_id") == call.node_id and t.get("tool") == call.tool), {})
         if spec.get("read_only") is False:
-            label = f"{connected[call.node_id].config.get('server')}.{call.tool}"
+            label = runner.label(connected[call.node_id], call.tool)
             decision = yield from _ask_approval(ctx, call, label)
             if decision != "approved":
                 why = {"denied": "the user denied it", "timeout": "nobody approved it in time",
@@ -151,7 +151,7 @@ def _use_tools(ctx: RunContext, node: Node, relevant: list[Chunk]) -> Iterator[d
         ctx.tool_calls.append(result)
         yield {"type": "tool_result", "stage": "agent", **result}
         if result["ok"]:
-            label = "calculator" if call.tool == "calculator" else f"{connected[call.node_id].config.get('server')}.{call.tool}"
+            label = runner.label(connected[call.node_id], call.tool)
             # A tool result becomes a numbered source the model must cite; negative ids have no stored vector,
             # so the claim check verifies its numbers only.
             as_sources.append(Chunk(-(len(as_sources) + 1), call.node_id, f"{label} (tool)", 0, None,

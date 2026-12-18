@@ -54,6 +54,36 @@ def mentions_orders(question: str) -> bool:
     return bool(ORDER_WORDS.search(question))
 
 
+# Questions that ask for records: counts, lists, statuses, dates. With a database connected and no documents, any
+# question that is not a greeting goes to the database; with documents too, these words pick the database.
+DATA_QUESTION = re.compile(
+    r"\bhow many\b|\bcount\b|\blist\b|\bshow\b|\bwhich\b|\bwho\b|\btotal\b|\baverage\b|\bnumber of\b|"
+    r"\btoday\b|\btomorrow\b|\byesterday\b|\bthis week\b|\blast week\b|\bpending\b|\bscheduled\b|\bstatus\b|"
+    r"\bupcoming\b|\blatest\b|\brecent\b|\bappointments?\b|\bpatients?\b|\brecords?\b|\breports?\b|"
+    r"\bentha mandi\b|\benni\b|\bkitne\b|\bkaun\b|\baaj\b|\brepu\b|\bkal\b|ఎన్ని|ఎవరు|ఈరోజు|రేపు|कितने|कौन|आज|कल",
+    re.I)
+
+
+def wants_data(question: str, table_words: set[str]) -> bool:
+    text = question.lower()
+    if DATA_QUESTION.search(text):
+        return True
+    return any(w and w in text for w in table_words)
+
+
+def _table_words(nodes: list[Node]) -> set[str]:
+    """Table names of the connected databases ("lab_tests" also as "lab tests"), so naming a table picks the tool."""
+    from ... import databases
+    words = set()
+    for n in nodes:
+        try:
+            for t in databases.table_names(databases.cached_schema(int(n.config.get("connection_ref")))):
+                words |= {t.lower(), t.lower().replace("_", " ")}
+        except Exception:
+            continue
+    return words
+
+
 def is_greeting(question: str) -> bool:
     return question.lower().strip(" !.?।") in GREETINGS
 
@@ -64,6 +94,7 @@ def run(ctx: RunContext, node: Node, graph: Graph, agent: Node) -> dict:
     tools = [n.id for n in connected if n.type in TOOL_TYPES]
     calculator = any(n.type == "tool_calculator" for n in connected)
     mcp = any(n.type == "tool_mcp" for n in connected)
+    sql_nodes = [n for n in connected if n.type == "tool_sql"]
 
     about = about_app(ctx.question)
     ctx.about_app = about is not None
@@ -75,6 +106,9 @@ def run(ctx: RunContext, node: Node, graph: Graph, agent: Node) -> dict:
         ctx.route, why = "tool", "the question needs a calculation and a calculator is connected"
     elif mcp and mentions_orders(ctx.question):
         ctx.route, why = "tool", "the question is about orders and an MCP tool is connected"
+    elif sql_nodes and (not sources or wants_data(ctx.question, _table_words(sql_nodes))):
+        ctx.route, why = "tool", ("a database is connected and the question asks for records" if sources
+                                  else "a database is connected to the agent")
     elif sources:
         ctx.route, why = "search", ("sources are connected to the agent (if they say nothing about BharatAgent, "
                                     "the built-in description answers)" if about else "sources are connected to the agent")

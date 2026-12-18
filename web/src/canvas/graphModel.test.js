@@ -6,10 +6,16 @@ import {
 } from "./graphModel.js";
 
 describe("node types", () => {
-  it("covers the nine node types of the handoff", () => {
+  it("covers the nine node types of the handoff plus the Database tool", () => {
     const types = new Set(Object.values(NODE_KINDS).map((k) => k.type));
     expect([...types].sort()).toEqual(["agent", "guardrails", "input", "output", "router", "source_doc",
-      "source_repo", "tool_calculator", "tool_mcp"]);
+      "source_repo", "tool_calculator", "tool_mcp", "tool_sql"]);
+  });
+
+  it("shows a Database block's connection and write mode", () => {
+    expect(kindOf("tool_sql", {})).toBe("database");
+    expect(summary("tool_sql", {})).toBe("choose a database");
+    expect(summary("tool_sql", { name: "Clinic", allow_write: true })).toBe("Clinic · writes with approval");
   });
 
   it("offers only sources and tools in the palette; main blocks are fixed", () => {

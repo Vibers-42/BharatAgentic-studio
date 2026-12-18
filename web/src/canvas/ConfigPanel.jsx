@@ -3,7 +3,7 @@
 // (?graph_id=...), with the stored chunks shown from the api. Tools: what they do, the MCP server's
 // read-only tools (listed live from the mcp-runner), and a keyboard-friendly "connect to Agent" switch.
 import Icon from "../Icon.jsx";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, upload } from "../api.js";
 import { kindOf, NODE_KINDS } from "./graphModel.js";
 
@@ -141,6 +141,10 @@ export default function ConfigPanel({ node, models, project, sources = [], canEd
           onPick={(id) => onConfig({ ...config, source_ref: id })} onChangedSources={onChangedSources} />
       )}
 
+      {type === "tool_sql" && (
+        <DatabasePicker key={node.id} config={config} project={project} canEdit={canEdit} onConfig={onConfig} />
+      )}
+
       {type === "tool_mcp" && (
         <>
           <Field label="Server" hint="Only servers the api knows can be used.">
@@ -169,6 +173,42 @@ export default function ConfigPanel({ node, models, project, sources = [], canEd
         <button className="btn ghost subtle-danger" onClick={onDelete}><Icon name="trash" size={14} /> Remove block</button>
       )}
       {!isExtra && <p className="muted small">Part of the fixed main line: Input → Guardrails → Router → Agent → Output.</p>}
+    </div>
+  );
+}
+
+
+// A Database block points at one of the project's database connections (config.connection_ref). The agent writes the
+// SQL; the api checks it (one statement, allowed tables only, read-only unless writes are on for both the connection
+// and this block) and every write waits for approval.
+function DatabasePicker({ config, project, canEdit, onConfig }) {
+  const [dbs, setDbs] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => { api(`/projects/${project.id}/databases`).then(setDbs).catch((err) => setError(err.message)); }, [project.id]);
+  const current = dbs?.find((d) => d.id === config.connection_ref);
+  const pick = (id) => {
+    const d = dbs.find((x) => x.id === id);
+    onConfig(d ? { ...config, connection_ref: d.id, name: d.name, allow_write: config.allow_write && d.allow_write ? true : undefined }
+      : (({ connection_ref, name, ...rest }) => rest)(config));
+  };
+  return (
+    <div className="stack">
+      <p className="muted">Answers questions about live records (counts, lists, dates) by writing SQL. The query and its rows are shown with every answer.</p>
+      <label className="field">
+        <span className="field-label">Database</span>
+        <select value={config.connection_ref || ""} disabled={!canEdit || !dbs} onChange={(e) => pick(e.target.value ? Number(e.target.value) : undefined)} aria-label="Database">
+          <option value="">{dbs?.length === 0 ? "No databases in this project" : "Choose a database…"}</option>
+          {(dbs || []).map((d) => <option key={d.id} value={d.id}>{d.name} ({d.tables.length} tables)</option>)}
+        </select>
+        <span className="field-hint">{current ? `${current.summary}. Tables: ${(current.allowed_tables?.length ? current.allowed_tables : current.tables.map((t) => t.name)).join(", ")}.`
+          : "Connect databases on the Knowledge page (owners and admins)."}</span>
+      </label>
+      {current && (
+        <Switch label="Allow changes to rows" checked={config.allow_write === true} disabled={!canEdit || !current.allow_write}
+          hint={current.allow_write ? "INSERT, UPDATE or DELETE. Each one pauses the answer until you click Approve." : "Writing is off for this database (Knowledge page)."}
+          onChange={(on) => onConfig(on ? { ...config, allow_write: true } : (({ allow_write, ...rest }) => rest)(config))} />
+      )}
+      {error && <p className="inline-msg err" role="alert"><Icon name="alert" size={14} /> {error}</p>}
     </div>
   );
 }

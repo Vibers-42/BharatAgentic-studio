@@ -23,7 +23,7 @@ const DRAG_TYPE = "application/x-bharat-node";
 const NO_ERRORS = { byNode: {}, general: [] };
 const PALETTE_HINT = {
   pdf: "Upload a PDF", url: "Fetch a docs page", repo: "Index a GitHub repository",
-  calculator: "Exact arithmetic", mcp: "Orders lookup; actions need approval",
+  calculator: "Exact arithmetic", database: "Query live records with SQL", mcp: "Orders lookup; actions need approval",
 };
 
 function BuilderInner({ project }) {

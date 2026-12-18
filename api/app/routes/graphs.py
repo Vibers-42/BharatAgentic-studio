@@ -55,8 +55,22 @@ def check_sources(graph: Graph, project_id: int) -> list[dict]:
             for node, sid in refs.items() if sid not in own]
 
 
+def check_connections(graph: Graph, project_id: int) -> list[dict]:
+    """Errors for Database tools that point at a connection of another project (or a deleted one)."""
+    refs = {n.id: n.config.get("connection_ref") for n in graph.of_type("tool_sql")
+            if isinstance(n.config.get("connection_ref"), int)}
+    if not refs:
+        return []
+    with get_conn() as conn:
+        own = {r[0] for r in conn.execute("SELECT id FROM db_connections WHERE project_id = %s AND id = ANY(%s)",
+                                         (project_id, list(refs.values()))).fetchall()}
+    return [{"code": "connection_not_in_project", "node_id": node, "message": f"Database tool '{node}' uses a database "
+             "that is not connected to this project (it may have been deleted). Pick one in its settings."}
+            for node, cid in refs.items() if cid not in own]
+
+
 def _check(graph: Graph, project_id: int) -> None:
-    errors = validate_graph(graph) + check_sources(graph, project_id)
+    errors = validate_graph(graph) + check_sources(graph, project_id) + check_connections(graph, project_id)
     if errors:
         raise HTTPException(422, {"message": "The agent is not valid.", "errors": errors})
 

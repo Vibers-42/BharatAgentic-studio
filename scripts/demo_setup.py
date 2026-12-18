@@ -10,6 +10,8 @@ What it creates, in the demo account's personal workspace, project "BharatAgent 
   agents     Clinic refund helper (Telugu)    refund PDF + calculator
              College hostel helper (Hindi)    hostel rules PDF
              Pharmacy front desk (approvals)  refund PDF + orders tool that may cancel orders, with approval
+             Clinic front desk (records)      refund PDF + demo clinic database (SQL), changes need approval
+  database   Clinic records (demo): fictional patients, appointments and lab tests, dated around today
 """
 
 import secrets
@@ -94,7 +96,22 @@ def main() -> None:
             print(f"Indexed {path.name}: {src.get('status')}, {src.get('chunk_count')} chunks.")
         ids[path.name] = src["id"]
 
+    dbs = client.get(f"/projects/{pid}/databases").json()
+    clinic_db = next((d for d in dbs if d["name"] == "Clinic records (demo)"), None)
+    if clinic_db is None:
+        r = client.post(f"/projects/{pid}/databases/demo")
+        r.raise_for_status()
+        clinic_db = r.json()
+        print(f"Connected the demo clinic database: {', '.join(t['name'] for t in clinic_db['tables'])}.")
+    if not clinic_db["allow_write"]:  # writes on, so the front desk can show approvals (each write is still approved)
+        client.patch(f"/databases/{clinic_db['id']}", json={"allow_write": True}).raise_for_status()
+
     agents = {
+        "Clinic front desk (records)": graph(
+            "en", "You are a clinic front desk. Answer from appointment and lab records and the refund policy. Change a "
+            "record only when the person asks.",
+            [ids["refund-policy.pdf"]], [{"type": "tool_sql", "connection_ref": clinic_db["id"], "name": clinic_db["name"],
+                                          "allow_write": True}]),
         "Clinic refund helper (Telugu)": graph(
             "te", "You help patients of a small clinic with refund and cancellation questions. Answer simply and politely.",
             [ids["refund-policy.pdf"]], [{"type": "tool_calculator"}]),
@@ -121,6 +138,8 @@ def main() -> None:
     print("  Clinic refund helper:   lab test cancel chesthe refund enta vastundi?")
     print("  College hostel helper:  हॉस्टल का गेट कितने बजे बंद होता है?")
     print("  Pharmacy front desk:    Please cancel order ORD-1001.   (then Approve or Deny)")
+    print("  Clinic front desk:      Which lab tests have reports ready?  /  repu enni appointments unnayi?")
+    print("                          Please cancel appointment 25.   (then Approve or Deny)")
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 MAIN_LINE = ["input", "guardrails", "router", "agent", "output"]
 # The 9 node types from the handoff. A docs URL is a source_doc with {"url": ...} instead of {"file": ...}.
 SOURCE_TYPES = {"source_repo", "source_doc"}
-TOOL_TYPES = {"tool_calculator", "tool_mcp"}
+TOOL_TYPES = {"tool_calculator", "tool_mcp", "tool_sql"}  # tool_sql: {"connection_ref": <db_connections id>, "allow_write"}
 NODE_TYPES = set(MAIN_LINE) | SOURCE_TYPES | TOOL_TYPES
 LANGUAGES = {"en", "te", "hi"}
 MODELS = ["gemini", "groq", "local", "local_small"]  # keys of models/generate.py PROVIDERS

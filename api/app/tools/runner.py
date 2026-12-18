@@ -8,6 +8,7 @@ import time
 from dataclasses import dataclass
 
 from ..pipeline.graph import Node
+from .. import databases
 from . import calculator, mcp_client
 
 
@@ -24,6 +25,35 @@ def _arg_types(schema: dict) -> dict:
     return {name: prop.get("type", "string") for name, prop in (schema.get("properties") or {}).items()}
 
 
+def label(node: Node, tool: str) -> str:
+    """How a tool call is named to the user: calculator, orders-db.cancel_order, "Clinic records".sql_query."""
+    if node.type == "tool_calculator":
+        return "calculator"
+    if node.type == "tool_sql":
+        return f"{node.config.get('name') or 'database'}.{tool}"
+    return f"{node.config.get('server')}.{tool}"
+
+
+def _sql_tools(node: Node) -> list[dict]:
+    try:
+        rec = databases.load(int(node.config.get("connection_ref")))
+    except (databases.DatabaseError, TypeError, ValueError) as exc:
+        return [{"node_id": node.id, "tool": None, "error": str(exc)}]
+    node.config.setdefault("name", rec.name)
+    engine = "SQLite" if rec.engine == "sqlite" else "PostgreSQL"
+    schema = databases.schema_text(databases.cached_schema(rec.id), rec.allowed_tables)
+    out = [{"node_id": node.id, "tool": "sql_query", "read_only": True, "args": {"sql": "string"},
+            "description": f"Run ONE read-only {engine} SELECT on the database '{rec.name}'. Tables: {schema}. "
+                           f"At most {rec.row_limit} rows come back."}]
+    if rec.allow_write and node.config.get("allow_write") is True:
+        out.append({"node_id": node.id, "tool": "sql_execute", "read_only": False, "args": {"sql": "string"},
+                    "description": f"Run ONE {engine} INSERT, UPDATE or DELETE on '{rec.name}' (same tables). Use it whenever "
+                                   "the user asks to cancel, change, add or remove records, e.g. 'cancel appointment 30' -> "
+                                   "UPDATE appointments SET status = 'cancelled' WHERE id = 30. Nothing runs until a "
+                                   "person approves it, so plan the change; do not refuse."})
+    return out
+
+
 def describe(nodes: list[Node]) -> list[dict]:
     """What each connected tool can do, for the planner prompt. MCP servers are asked for their tool list;
     an unreachable server is reported instead of failing the question."""
@@ -32,6 +62,8 @@ def describe(nodes: list[Node]) -> list[dict]:
         if node.type == "tool_calculator":
             out.append({"node_id": node.id, "tool": "calculator", "args": {"expression": "string"},
                         "description": "Exact arithmetic on numbers, e.g. '1200 * 80%' or '(300 + 3500) / 2'."})
+        elif node.type == "tool_sql":
+            out.extend(_sql_tools(node))
         elif node.type == "tool_mcp":
             server = node.config.get("server", "")
             try:
@@ -70,10 +102,22 @@ def run(call: ToolCall, connected: dict[str, Node]) -> dict:
             if not tool["read_only"] and node.config.get("allow_write") is not True:
                 raise PermissionError(f"Tool '{call.tool}' is not read-only; this node only allows read-only tools.")
             result["output"] = mcp_client.call_tool(server, call.tool, call.args)
+        elif node.type == "tool_sql":
+            if call.tool not in ("sql_query", "sql_execute"):
+                raise PermissionError(f"Node '{node.id}' is a database; it has no tool '{call.tool}'.")
+            rec = databases.load(int(node.config.get("connection_ref")))
+            write = call.tool == "sql_execute"
+            if write and not (rec.allow_write and node.config.get("allow_write") is True):
+                raise PermissionError("Writing is not switched on for this database.")
+            out = databases.run_query(rec, str(call.args.get("sql", "")), write=write)
+            result["output"] = databases.as_text(out)
+            result["table"] = {"columns": out["columns"], "rows": out["rows"][:20], "truncated": out["truncated"]
+                               or len(out["rows"]) > 20, "changed": out["changed"], "sql": out["sql"]}
         else:
             raise PermissionError(f"Node '{node.id}' is not a tool.")
         result["ok"] = True
-    except (calculator.CalculatorError, mcp_client.MCPError, PermissionError, TypeError, ValueError) as exc:
+    except (calculator.CalculatorError, mcp_client.MCPError, databases.DatabaseError, PermissionError, TypeError,
+            ValueError) as exc:
         result["ok"], result["error"] = False, str(exc)
     result["ms"] = round((time.perf_counter() - start) * 1000)
     return result
