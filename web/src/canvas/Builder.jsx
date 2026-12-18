@@ -9,6 +9,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { api } from "../api.js";
 import Icon from "../Icon.jsx";
+import ShareButton from "./SharePanel.jsx"; // Task 1
 import { runPipeline } from "../sse.js";
 import ConfigPanel from "./ConfigPanel.jsx";
 import DesignDialog, { DesignNotes } from "./DesignDialog.jsx";
@@ -352,6 +353,7 @@ function BuilderInner({ project }) {
           <button className="btn ghost" onClick={tidy} title="Tidy the layout"><Icon name="builder" size={15} /> <span className="hide-sm">Tidy</span></button>
           <button className="btn ghost" onClick={() => validate(false)} title="Check the agent for problems"><Icon name="validate" size={15} /> <span className="hide-sm">Validate</span></button>
           <button className="btn" onClick={save} disabled={!canEdit || (graphId && !dirty)} title={canEdit ? "" : "Only the creator and project managers can save this agent"}><Icon name="save" size={15} /> {graphId ? "Save" : "Save agent"}</button>
+          <ShareButton graphId={graphId} canEdit={canEdit} dirty={dirty} />{/* Task 1 */}
           <button className="btn primary" onClick={openRun}><Icon name="play" size={14} /> Run</button>
         </div>
       </header>

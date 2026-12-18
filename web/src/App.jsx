@@ -15,6 +15,7 @@ import Members from "./Members.jsx";
 import Overview from "./Overview.jsx";
 import Projects from "./Projects.jsx";
 import Settings from "./Settings.jsx";
+import ShareChat from "./ShareChat.jsx"; // Task 1: public share page
 import Status from "./Status.jsx";
 
 function parseHash() {
@@ -55,6 +56,7 @@ export default function App() {
 
   const signedIn = (me) => { setCsrf(me.csrf_token); setSession(me); setEnded(false); };
 
+  if (route.page === "share") return <ShareChat arg={route.arg} />; // Task 1: public, no sign-in
   if (session === undefined) return <div className="boot"><span className="spinner" /> Loading…</div>;
   const themeButton = <ThemeButton theme={theme} setTheme={setTheme} />;
 

@@ -12,6 +12,7 @@ from psycopg_pool import PoolTimeout
 from .db import close_db, init_db
 from .auth import current_user
 from .routes import auth, conversations, databases, graphs, health, models, orgs, pipeline, projects, sources, tools, usage
+from .routes import share as share_routes  # Task 1: share links and embed
 
 
 @asynccontextmanager
@@ -55,3 +56,4 @@ app.include_router(conversations.router)
 app.include_router(usage.router)
 app.include_router(models.router, dependencies=[Depends(current_user)])
 app.include_router(tools.router, dependencies=[Depends(current_user)])
+app.include_router(share_routes.router)  # Task 1: share links (public routes need no sign-in)
