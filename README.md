@@ -61,21 +61,30 @@ The main pieces of the [PRD](docs/final-product/PRD.md) that the prototype does 
 - **Better retrieval**: keyword and vector search together with reranking, background ingestion, object storage.
 - **Operations**: evals in the app, audit log, API tokens, rate limits, HTTPS and monitoring.
 
-## Run it
+## Run it (Windows)
 
-Windows with Docker Desktop (PowerShell):
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it once.
+2. Get the code: `git clone https://github.com/Vibers-42/BharatAgentic-studio.git`
+3. Open the folder and **double-click `setup.cmd`**.
 
-```powershell
-Copy-Item .env.example .env     # add your GROQ_API_KEY, GEMINI_API_KEY and a database password
-docker compose up -d --build
-docker compose exec ollama ollama pull bge-m3          # embeddings (needed for documents)
-docker compose exec ollama ollama pull qwen2.5:3b      # optional: local model for Local only and offline fallback
-powershell -ExecutionPolicy Bypass -File scripts\demo-setup.ps1   # optional: demo account, documents, 3 agents
-```
+The setup asks for two free API keys, [Groq](https://console.groq.com/keys) and
+[Gemini](https://aistudio.google.com/apikey); press Enter to skip either. It then creates `.env` with a random
+database password, builds and starts the app, downloads the embedding model, offers a small local model (about
+2 GB), and offers a demo account with documents, a clinic database and four agents. When it finishes it opens
+http://localhost:3000. The first run downloads a few GB; running it again is safe and takes seconds.
 
-Open http://localhost:3000. The demo setup prints the sign-in email (the password is in `.env.demo-account`) and
-questions to try. Run every test (api, database and web) with
-`powershell -ExecutionPolicy Bypass -File scripts\test-all.ps1`.
+The demo account's email is printed at the end; its password is in `.env.demo-account`. Without the demo, click
+**Get started** to create your own account.
+
+| Task | Command (PowerShell, in this folder) |
+|---|---|
+| Start again later | start Docker Desktop, then `docker compose up -d` (or run `setup.cmd`) |
+| Stop | `docker compose stop` |
+| Pull the latest code | `git pull`, then run `setup.cmd` again (it rebuilds) |
+| Setup without questions | `powershell -ExecutionPolicy Bypass -File setup.ps1 -Yes` |
+| Run every test | `powershell -ExecutionPolicy Bypass -File scripts\test-all.ps1` |
+
+If the setup stops on a slow connection, run it again; finished downloads are kept.
 
 ## Learn more
 
