@@ -151,7 +151,7 @@ def project_chat_graph(project_id: int) -> Graph:
     nodes = [{"id": "n1", "type": "input", "config": {}},
              {"id": "n2", "type": "guardrails", "config": {"block": ["empty", "abuse", "off_topic"]}},
              {"id": "n3", "type": "router", "config": {}},
-             {"id": "n4", "type": "agent", "config": {"model": "local", "language": "en"}},
+             {"id": "n4", "type": "agent", "config": {"model": "groq", "language": "en"}},  # fast default (NFR: < 5 s)
              {"id": "n5", "type": "output", "config": {}},
              {"id": "calc", "type": "tool_calculator", "config": {}}]
     edges = [{"from": "n1", "to": "n2"}, {"from": "n2", "to": "n3"}, {"from": "n3", "to": "n4"}, {"from": "n4", "to": "n5"},
@@ -234,6 +234,7 @@ def run(req: RunRequest, stream: bool = True, user: User = Depends(current_user)
         req.project_id = conversation["project_id"]
 
     saved = None
+    project_chat = False  # the default project chat (no agent chosen)
     version_id = None  # Task 2: the published version this run uses (None: the draft)
     if req.graph_id is not None:
         saved, access = require_graph(user, req.graph_id, "edit" if req.graph is not None else "view")
@@ -249,6 +250,7 @@ def run(req: RunRequest, stream: bool = True, user: User = Depends(current_user)
     elif req.project_id is not None:
         access = require_project(user, req.project_id, "contribute" if req.graph is not None else "view")
         graph = req.graph if req.graph is not None else project_chat_graph(req.project_id)
+        project_chat = req.graph is None
         project_id = req.project_id
     else:
         raise HTTPException(400, "Say what to run: graph_id (an agent), project_id (project chat), or conversation_id.")
@@ -265,6 +267,8 @@ def run(req: RunRequest, stream: bool = True, user: User = Depends(current_user)
     agent = graph.of_type("agent")[0]
     local_only = (req.local_only or agent.config.get("local_only") is True or access.local_only or settings.local_only)
     model = req.model or agent.config.get("model", "groq")
+    if local_only and req.model is None and req.graph_id is None and project_chat and not is_local(model):
+        model = req.model = "local"  # a local-only project's chat stays on this computer (local, then the small backup)
     if local_only and not is_local(model):
         why = "this project is local-only" if access.local_only else "local-only mode is on"
         raise HTTPException(400, f"Cloud models cannot be used because {why}. Choose 'local' or 'local_small'.")

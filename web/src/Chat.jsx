@@ -48,7 +48,7 @@ export default function Chat({ project }) {
   const [agents, setAgents] = useState([]);
   const [agentId, setAgentId] = useState("");     // "" = project knowledge chat
   const [models, setModels] = useState([]);
-  const [model, setModel] = useState("local");
+  const [model, setModel] = useState("groq");
   const [language, setLanguage] = useState("");
   const [localOnly, setLocalOnly] = useState(project.local_only);
   const [convs, setConvs] = useState(null);
@@ -68,11 +68,11 @@ export default function Chat({ project }) {
     api("/models").then((d) => {
       setModels(d.models);
       if (d.local_only) setLocalOnly(true);
-      // Start on a model that is set up: the local model by default when it is installed, else the first ready one
-      // (Groq, then Gemini), so a fresh install without the local models still answers.
+      // Start on a model that is set up: Groq first (fastest, answers in a few seconds), then Gemini, then the
+      // local models. Local-only projects only ever use the local models.
       const ready = (k) => d.models.some((m) => m.key === k && m.ready);
-      const order = d.local_only || project.local_only ? ["local", "local_small"] : ["local", "groq", "gemini", "local_small"];
-      setModel((cur) => (ready(cur) ? cur : order.find(ready) || cur));
+      const order = d.local_only || project.local_only ? ["local", "local_small"] : ["groq", "gemini", "local", "local_small"];
+      setModel((cur) => (ready(cur) && order.includes(cur) ? cur : order.find(ready) || cur));
     }).catch(() => {});
     return () => abortRef.current?.abort();
   }, [project.id, loadConvs]);
