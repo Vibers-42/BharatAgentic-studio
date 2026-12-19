@@ -10,7 +10,7 @@ import { t, useLang } from "../i18n/index.js";
 import { kindLabel } from "./PipelineNode.jsx";
 
 const CHECKS = ["empty", "abuse", "off_topic"];
-const ABOUT = ["input", "router", "output", "tool_calculator"];
+const ABOUT = ["input", "router", "output", "tool_calculator", "tool_datetime", "tool_web"];
 
 function Field({ label, children, hint }) {
   return (
@@ -35,8 +35,8 @@ function Switch({ checked, onChange, label, hint, disabled }) {
   );
 }
 
-function McpTools({ tools, allowWrite }) {
-  const server = tools?.mcp_servers?.[0];
+function McpTools({ tools, allowWrite, name }) {
+  const server = tools?.mcp_servers?.find((s) => s.name === name) || tools?.mcp_servers?.[0];
   if (!tools) return <div className="skeleton-line" />;
   if (!server?.ok) return <p className="inline-msg err"><Icon name="alert" size={14} /> {server?.error || t("config.mcpDown")}</p>;
   return (
@@ -44,7 +44,7 @@ function McpTools({ tools, allowWrite }) {
       {server.tools.map((x) => (
         <li key={x.name}>
           <span className="mono">{x.name}</span>
-          <span className={`pill ${x.read_only ? "ok" : "warn"}`}>{x.read_only ? t("db.readOnly") : allowWrite ? t("config.writesAsk") : t("config.writesOff")}</span>
+          <span className={`pill ${x.read_only ? "ok" : "warn"}`}>{x.read_only ? t("db.readOnly") : server.external ? t("config.everyCallAsks") : allowWrite ? t("config.writesAsk") : t("config.writesOff")}</span>
           <span className="muted small">{x.description}</span>
         </li>
       ))}
@@ -154,9 +154,13 @@ export default function ConfigPanel({ node, models, project, sources = [], canEd
       {type === "tool_mcp" && (
         <>
           <Field label={t("config.server")} hint={t("config.serverHint")}>
-            <select value={config.server || ""} onChange={(e) => set("server", e.target.value)} aria-label={t("config.server")}>
+            <select value={config.server || ""} aria-label={t("config.server")} onChange={(e) => {
+              const s = (tools?.mcp_servers || []).find((x) => x.name === e.target.value);
+              const { name, ...rest } = config;
+              onConfig({ ...rest, server: e.target.value, ...(s?.external ? { name: s.label } : {}) });
+            }}>
               {!config.server && <option value="">{t("config.choose")}</option>}
-              {(tools?.mcp_servers || [{ name: "orders-db" }]).map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}
+              {(tools?.mcp_servers || [{ name: "orders-db" }]).map((s) => <option key={s.name} value={s.name}>{s.label || s.name}</option>)}
             </select>
           </Field>
           <Switch label={t("config.allowActions")} checked={config.allow_write === true} disabled={!canEdit}
@@ -165,7 +169,7 @@ export default function ConfigPanel({ node, models, project, sources = [], canEd
               : (({ allow_write, ...rest }) => ({ ...rest, mode: "read_only" }))(config))} />
           <div className="stack">
             <span className="field-label">{t("config.toolsOn", { server: config.server || "—" })}</span>
-            <McpTools tools={tools} allowWrite={config.allow_write === true} />
+            <McpTools tools={tools} allowWrite={config.allow_write === true} name={config.server} />
           </div>
         </>
       )}

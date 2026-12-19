@@ -9,6 +9,7 @@ import { useConfirm } from "./App.jsx";
 import { timeAgo } from "./format.js";
 import Icon from "./Icon.jsx";
 import Databases from "./Databases.jsx";
+import McpServers from "./McpServers.jsx";
 import { useLang } from "./i18n/index.js";
 
 const ACCEPT = ".pdf,.txt,.md,.markdown,.docx,.csv,.xlsx";
@@ -138,6 +139,7 @@ export default function Knowledge({ project, reloadProjects }) {
         )}
       </div>
       <Databases project={project} />
+      <McpServers project={project} />
       {dialog}
     </section>
   );

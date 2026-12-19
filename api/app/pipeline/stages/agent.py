@@ -112,7 +112,7 @@ def _ask_approval(ctx: RunContext, call, label: str) -> Iterator[dict]:
 def _use_tools(ctx: RunContext, node: Node, relevant: list[Chunk]) -> Iterator[dict]:
     """Plan and run tool calls. Yields tool_call / tool_result events (the canvas lights the tool node),
     and returns the results as numbered sources the answer can cite."""
-    offered = runner.describe(ctx.tools)
+    offered = runner.describe(ctx.tools, ctx.owner.get("project_id"))
     for unavailable in [t for t in offered if t.get("error")]:
         ctx.warnings.append(f"Tool {unavailable['node_id']} is unavailable: {unavailable['error']}")
     if not any(t.get("tool") for t in offered):
@@ -156,7 +156,7 @@ def _run_call(ctx: RunContext, call, offered: list[dict], chunk_id: int) -> Iter
             return Chunk(chunk_id, call.node_id, f"{label} (tool)", 0, None,
                          f"The action {label} with {call.args} was NOT carried out because {why}. "
                          "Nothing was changed.", 1.0)
-    result = runner.run(call, connected)
+    result = runner.run(call, connected, ctx.owner.get("project_id"))
     ctx.tool_calls.append(result)
     yield {"type": "tool_result", "stage": "agent", **result}
     if not result["ok"]:
@@ -173,7 +173,7 @@ def _plan(ctx: RunContext, node: Node) -> Iterator[dict]:
     found as numbered evidence for the cited answer. Search only reaches the connected, authorized sources and
     tools only the ones drawn into the agent, exactly as with the fixed router."""
     searchable = _searchable(ctx) if ctx.sources else {}
-    offered = runner.describe(ctx.tools) if ctx.tools else []
+    offered = runner.describe(ctx.tools, ctx.owner.get("project_id")) if ctx.tools else []
     for unavailable in [t for t in offered if t.get("error")]:
         ctx.warnings.append(f"Tool {unavailable['node_id']} is unavailable: {unavailable['error']}")
     documents = planning.document_names(ctx.sources)

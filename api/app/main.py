@@ -21,6 +21,7 @@ from .routes import analytics as analytics_routes  # Task 4
 from .pii import install_log_masking  # Task 4
 from .routes import audit as audit_routes  # Task 5
 from .routes import oauth as oauth_routes  # sign in with GitHub / Google
+from .routes import mcp_servers as mcp_server_routes  # MCP servers added from the screen
 from .audit import AuditMiddleware  # Task 5
 from .ratelimit import RateLimitMiddleware  # Task 5
 
@@ -75,6 +76,7 @@ app.include_router(orgs.router)
 app.include_router(projects.router)
 app.include_router(sources.router)
 app.include_router(databases.router)
+app.include_router(mcp_server_routes.router)
 app.include_router(graphs.router)
 app.include_router(versions_routes.router)  # Task 2: version history and rollback
 app.include_router(pipeline.router)

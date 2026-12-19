@@ -38,6 +38,8 @@ ACTIONS = {
     ("POST", "/projects/{project_id}/databases/demo"): "database.added",
     ("PATCH", "/databases/{connection_id}"): "database.changed",
     ("DELETE", "/databases/{connection_id}"): "database.removed",
+    ("POST", "/projects/{project_id}/mcp-servers"): "mcp_server.added",
+    ("DELETE", "/mcp-servers/{mcp_id}"): "mcp_server.removed",
     ("DELETE", "/graphs/{graph_id}"): "agent.deleted",
     ("POST", "/graphs/{graph_id}/share"): "share.created",
     ("DELETE", "/share/{link_id}"): "share.revoked",
@@ -82,6 +84,10 @@ def resolve(params: dict) -> tuple[int | None, int | None, str | None]:
                           "WHERE v.id = %s", int(params["version_id"]))
             if r:
                 project_id, target = r[0], f"{r[1]} v{r[2]}"
+        if "mcp_id" in params:
+            r = one(conn, "SELECT project_id, name FROM mcp_servers WHERE id = %s", int(params["mcp_id"]))
+            if r:
+                project_id, target = r
         if "connection_id" in params:
             r = one(conn, "SELECT project_id, name FROM db_connections WHERE id = %s", int(params["connection_id"]))
             if r:

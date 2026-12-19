@@ -86,9 +86,10 @@ def validate_graph(graph: Graph) -> list[dict]:
                                  "'read_only', or set allow_write: true to enable writes on purpose.", n.id))
     for n in graph.of_type("tool_mcp"):
         server = n.config.get("server")
-        if server not in MCP_SERVERS:
+        if server not in MCP_SERVERS and not (isinstance(server, str) and server.startswith("project:")
+                                                and server[8:].isdigit()):
             errors.append(_error("unknown_mcp_server", f"MCP tool '{n.id}' uses server '{server}', which this api "
-                                 f"does not know. Use one of: {', '.join(MCP_SERVERS)}.", n.id))
+                                 f"does not know. Use one of: {', '.join(MCP_SERVERS)}, or an MCP server added to the project.", n.id))
     for n in graph.of_type("tool_sql"):
         ref = n.config.get("connection_ref")
         if not isinstance(ref, int) or isinstance(ref, bool):

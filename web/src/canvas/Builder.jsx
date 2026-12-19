@@ -93,8 +93,14 @@ function BuilderInner({ project }) {
   useEffect(() => {
     refreshSaved();
     api("/models").then((d) => setModels(d.models)).catch(() => {});
-    api("/tools").then(setTools).catch(() => setTools({ mcp_servers: [{ name: "orders-db", ok: false, error: t("builder.noApi"), tools: [] }] }));
-  }, [refreshSaved]);
+    // Built-in MCP servers, then the ones added to this project (every call to those waits for approval).
+    Promise.all([
+      api("/tools").catch(() => ({ mcp_servers: [{ name: "orders-db", ok: false, error: t("builder.noApi"), tools: [] }] })),
+      api(`/projects/${project.id}/mcp-servers`).catch(() => []),
+    ]).then(([builtIn, added]) => setTools({ ...builtIn, mcp_servers: [...(builtIn.mcp_servers || []), ...added.map((s) => ({
+      name: s.server, label: s.name, external: true, ok: !s.last_error, error: s.last_error,
+      tools: s.tools.map((x) => ({ ...x, read_only: false })) }))] }));
+  }, [refreshSaved, project.id]);
   useEffect(() => { refreshSources(); }, [refreshSources]);
   // Contributors and managers edit; viewers (and contributors on someone else's agent) open and run saved agents.
   const canEdit = graphId ? !!meta?.can_edit : project.can_contribute;

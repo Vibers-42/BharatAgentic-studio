@@ -50,6 +50,25 @@ def looks_like_math(question: str) -> bool:
     return bool(re.search(r"\d", text)) and any(p in text for p in AMOUNT_QUESTION)
 
 
+# Date questions ("what is today's date", "how many days until 25 December") and web questions (a link, or "search
+# the web / Wikipedia"): with the matching block connected, these use the tool.
+DATE_QUESTION = re.compile(
+    r"\btoday'?s date\b|\bwhat (?:is the )?(?:date|day)\b|\bwhich day\b|\bday of the week\b|\bhow many days\b|"
+    r"\bdays (?:until|till|left|from|between)\b|\bdays? (?:after|before|from now)\b|\bweeks? from\b|"
+    r"\bdeadline\b|\bwhat time\b|\bentha samayam\b|\benni rojulu\b|\bkitne din\b|\baaj ki tareekh\b|"
+    r"తేదీ|ఎన్ని రోజులు|ఏ రోజు|तारीख|कितने दिन|कौन सा दिन", re.I)
+WEB_QUESTION = re.compile(r"https?://\S+|\bwikipedia\b|\bsearch (?:the )?(?:web|internet|online)\b|"
+                          r"\b(?:look|search) (?:it )?up online\b|\bon the internet\b|వికీపీడియా|विकिपीडिया", re.I)
+
+
+def asks_date(question: str) -> bool:
+    return bool(DATE_QUESTION.search(question))
+
+
+def asks_web(question: str) -> bool:
+    return bool(WEB_QUESTION.search(question))
+
+
 def mentions_orders(question: str) -> bool:
     return bool(ORDER_WORDS.search(question))
 
@@ -95,6 +114,9 @@ def run(ctx: RunContext, node: Node, graph: Graph, agent: Node) -> dict:
     calculator = any(n.type == "tool_calculator" for n in connected)
     mcp = any(n.type == "tool_mcp" for n in connected)
     sql_nodes = [n for n in connected if n.type == "tool_sql"]
+    dates = any(n.type == "tool_datetime" for n in connected)
+    web = any(n.type == "tool_web" for n in connected)
+    added_mcp = any(n.type == "tool_mcp" and str(n.config.get("server", "")).startswith("project:") for n in connected)
 
     about = about_app(ctx.question)
     ctx.about_app = about is not None
@@ -107,10 +129,16 @@ def run(ctx: RunContext, node: Node, graph: Graph, agent: Node) -> dict:
         ctx.route, why = "plan", f"the model plans the steps itself (at most {MAX_STEPS} searches or tool calls)"
     elif about == "you" or (about == "name" and not sources):
         ctx.route, why = "direct", "the question is about BharatAgent Studio itself"
+    elif dates and asks_date(ctx.question):
+        ctx.route, why = "tool", "the question is about dates and a date & time block is connected"
+    elif web and asks_web(ctx.question):
+        ctx.route, why = "tool", "the question asks for a web page or a web search and a web block is connected"
     elif calculator and looks_like_math(ctx.question):
         ctx.route, why = "tool", "the question needs a calculation and a calculator is connected"
     elif mcp and mentions_orders(ctx.question):
         ctx.route, why = "tool", "the question is about orders and an MCP tool is connected"
+    elif added_mcp and not sources:
+        ctx.route, why = "tool", "an MCP server added to the project is the agent's only knowledge"
     elif sql_nodes and (not sources or wants_data(ctx.question, _table_words(sql_nodes))):
         ctx.route, why = "tool", ("a database is connected and the question asks for records" if sources
                                   else "a database is connected to the agent")

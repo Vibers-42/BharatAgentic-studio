@@ -19,9 +19,11 @@ export const NODE_KINDS = {
   calculator: { type: "tool_calculator", label: "Calculator", group: "tool", config: {} },
   mcp: { type: "tool_mcp", label: "MCP tool", group: "tool", config: { server: "orders-db", mode: "read_only" } },
   database: { type: "tool_sql", label: "Database", group: "tool", config: {} },
+  datetime: { type: "tool_datetime", label: "Date & time", group: "tool", config: {} },
+  web: { type: "tool_web", label: "Web", group: "tool", config: {} },
 };
 
-export const PALETTE = ["pdf", "url", "repo", "calculator", "database", "mcp"];
+export const PALETTE = ["pdf", "url", "repo", "calculator", "datetime", "web", "database", "mcp"];
 
 export function kindOf(type, config = {}) {
   if (type === "source_doc") return "url" in config ? "url" : "pdf";
@@ -29,6 +31,8 @@ export function kindOf(type, config = {}) {
   if (type === "tool_calculator") return "calculator";
   if (type === "tool_mcp") return "mcp";
   if (type === "tool_sql") return "database";
+  if (type === "tool_datetime") return "datetime";
+  if (type === "tool_web") return "web";
   return type;
 }
 
@@ -199,6 +203,10 @@ export function summary(type, config = {}) {
       return `${config.server || "?"} · ${config.mode || "no mode"}`;
     case "tool_calculator":
       return "exact arithmetic";
+    case "tool_datetime":
+      return "India time";
+    case "tool_web":
+      return "Wikipedia · read a page";
     case "tool_sql":
       return config.name ? `${config.name}${config.allow_write ? " · writes with approval" : " · read-only"}` : "choose a database";
     default:
