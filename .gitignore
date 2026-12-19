@@ -24,3 +24,6 @@ backups/
 # verification run logs (scripts/verify_all.ps1)
 docs/results/verify-*/
 docs/results/.load-override.yml
+
+# pytest-cov data file (scripts/test-all.sh)
+.coverage

@@ -446,3 +446,16 @@ def test_missing_local_model_falls_back_to_the_cloud(monkeypatch, waits):
     monkeypatch.setattr(groq, "stream", scripted("groq answer"))
     _, gen = run_generate("local")
     assert gen.model == "groq" and [a["model"] for a in gen.attempts] == ["local", "local_small"]
+
+
+def test_chat_answers_do_not_wait_long_for_a_busy_model(monkeypatch, waits):
+    """NFR: a chat answer falls back at once when the model asks for a wait longer than CHAT_MAX_WAIT_SECONDS
+    (a person is waiting); other callers still wait up to MAX_WAIT_SECONDS."""
+    busy = scripted(QuotaError("rate", "slow down", retry_after=6), "late")
+    monkeypatch.setattr(groq, "stream", busy)
+    monkeypatch.setattr(gemini, "stream", scripted("backup answer"))
+    events = list(generate.stream("groq", "s", "p", max_wait=generate.CHAT_MAX_WAIT_SECONDS))
+    gen = events[-1]["done"]
+    assert waits == [] and len(busy.calls) == 1 and gen.model == "gemini" and gen.fallback["from"] == "groq"
+    monkeypatch.setattr(groq, "stream", scripted(QuotaError("rate", "slow down", retry_after=6), "hi"))
+    assert list(generate.stream("groq", "s", "p"))[-1]["done"].model == "groq" and waits == [6]
