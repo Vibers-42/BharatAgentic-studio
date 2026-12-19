@@ -1,6 +1,8 @@
 """FastAPI entry point: connects to the database on startup and mounts the route files.
 Run locally with: uvicorn app.main:app --reload"""
 
+import logging
+import uuid
 from contextlib import asynccontextmanager
 
 import psycopg
@@ -17,6 +19,9 @@ from .routes import share as share_routes  # Task 1: share links and embed
 from .routes import evals as evals_routes  # Task 3
 from .routes import analytics as analytics_routes  # Task 4
 from .pii import install_log_masking  # Task 4
+from .routes import audit as audit_routes  # Task 5
+from .audit import AuditMiddleware  # Task 5
+from .ratelimit import RateLimitMiddleware  # Task 5
 
 
 @asynccontextmanager
@@ -37,6 +42,10 @@ app.add_middleware(
     allow_headers=["Content-Type", "X-CSRF-Token"],
     allow_credentials=False,
 )
+# Task 5 (R4): critical actions go to the audit log; too many requests get 429. The last one added runs first, so a
+# request over the limit is refused before anything else happens.
+app.add_middleware(AuditMiddleware)
+app.add_middleware(RateLimitMiddleware)
 
 
 
@@ -46,6 +55,16 @@ app.add_middleware(
 async def database_unavailable(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=503, content={"detail": "The database is not reachable right now. "
                                                             "Try again in a moment."})
+
+
+# Task 5 (R4): an unexpected error never shows a stack trace or crashes the app: the person gets a plain message
+# and a reference, the details go only to the log (with personal data masked).
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+    ref = uuid.uuid4().hex[:10]
+    logging.getLogger("app.errors").error("Unexpected error %s on %s %s", ref, request.method, request.url.path,
+                                          exc_info=exc)
+    return JSONResponse(status_code=500, content={"detail": "Something went wrong. Please try again.", "request_id": ref})
 
 
 app.include_router(health.router)          # /health is public; /status needs a session (see health.py)
@@ -64,4 +83,5 @@ app.include_router(tools.router, dependencies=[Depends(current_user)])
 app.include_router(share_routes.router)  # Task 1: share links (public routes need no sign-in)
 app.include_router(evals_routes.router)  # Task 3: evaluation
 app.include_router(analytics_routes.router)  # Task 4: analytics
+app.include_router(audit_routes.router)  # Task 5: audit log
 install_log_masking()  # Task 4: no phone or Aadhaar numbers in any log

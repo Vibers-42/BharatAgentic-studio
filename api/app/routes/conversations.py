@@ -3,8 +3,10 @@ but never see each other's conversations; workspace owners and admins cannot ope
 show only totals). Opening a conversation also requires current access to its project, so removing someone from
 a project closes their conversations in it too."""
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..pii import mask_text  # Task 4: titles are made from the first question
 from ..access import require_conversation, require_graph, require_project
@@ -17,11 +19,11 @@ router = APIRouter(prefix="/conversations")
 class NewConversation(BaseModel):
     project_id: int
     graph_id: int | None = None
-    title: str = "New conversation"
+    title: Annotated[str, Field(max_length=300)] = "New conversation"
 
 
 class Rename(BaseModel):
-    title: str
+    title: Annotated[str, Field(max_length=300)]
 
 
 def _conv(r) -> dict:

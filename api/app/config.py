@@ -56,5 +56,11 @@ class Settings:
     invitation_days: int = int(os.getenv("INVITATION_DAYS", "7"))
     history_messages: int = int(os.getenv("CHAT_HISTORY_MESSAGES", "4"))  # earlier messages a follow-up sees
 
+    # Task 5 (R4): requests per minute for each signed-in person (or address when signed out). Past the limit the
+    # api answers 429 with Retry-After. Sign-in has its own limit (10 failures in 10 minutes); share links have theirs.
+    rate_ask_per_min: int = int(os.getenv("RATE_ASK_PER_MIN", "20"))        # asking questions, generating agents
+    rate_upload_per_min: int = int(os.getenv("RATE_UPLOAD_PER_MIN", "10"))  # adding or replacing documents
+    rate_write_per_min: int = int(os.getenv("RATE_WRITE_PER_MIN", "60"))    # every other change
+
 
 settings = Settings()

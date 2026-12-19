@@ -16,6 +16,7 @@ import Overview from "./Overview.jsx";
 import Projects from "./Projects.jsx";
 import Evals from "./Evals.jsx"; // Task 3
 import Analytics from "./Analytics.jsx"; // Task 4
+import Audit from "./Audit.jsx"; // Task 5
 import Settings from "./Settings.jsx";
 import ShareChat from "./ShareChat.jsx"; // Task 1: public share page
 import Status from "./Status.jsx";
@@ -93,6 +94,7 @@ const SCREENS = [
   ["analytics", "Analytics", "dashboard"], // Task 4
   ["usage", "Usage", "status"],
   ["members", "Members", "user"],
+  ["audit", "Audit log", "lock"], // Task 5: owners and admins only
   ["settings", "Settings", "validate"],
 ];
 
@@ -135,7 +137,7 @@ function Shell({ session, screen, reload, themeButton, onSignedOut }) {
   const project = projects?.find((p) => p.id === projectId) || null;
   useEffect(() => { if (screen === "agents" && project) setBuilderOpened(project.id); }, [screen, project]);
   const isAdmin = org && ["owner", "admin"].includes(org.role);
-  const visible = SCREENS.filter(([key]) => (key === "members" ? org?.kind === "company" : key === "settings" ? true : true));
+  const visible = SCREENS.filter(([key]) => (key === "members" ? org?.kind === "company" : key === "audit" ? isAdmin : true));
 
   async function signOut() {
     try { await api("/auth/logout", { method: "POST" }); } catch { /* already ended */ }
@@ -225,6 +227,7 @@ function Shell({ session, screen, reload, themeButton, onSignedOut }) {
           {screen === "chat" && <Gate project={project}><Chat key={project?.id} {...ctx} /></Gate>}
           {screen === "evaluation" && <Gate project={project}><Evals key={project?.id} {...ctx} /></Gate>}{/* Task 3 */}
           {screen === "analytics" && <Gate project={project}><Analytics key={project?.id} {...ctx} /></Gate>}{/* Task 4 */}
+          {screen === "audit" && <Audit key={org?.id} {...ctx} />}{/* Task 5 */}
           {screen === "usage" && <Dashboard {...ctx} />}
           {screen === "members" && <Members {...ctx} />}
           {screen === "settings" && <Settings {...ctx} />}
