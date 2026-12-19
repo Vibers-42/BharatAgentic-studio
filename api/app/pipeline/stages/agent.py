@@ -67,7 +67,7 @@ def _generate(ctx: RunContext, node: Node, system: str, user: str, step: str, st
     start = time.perf_counter()
     text = ""
     try:
-        for event in generate.stream(ctx.model_key, system, user, ctx.local_only):
+        for event in generate.stream(ctx.model_key, system, user, ctx.local_only, max_wait=generate.CHAT_MAX_WAIT_SECONDS):
             if "text" in event:
                 text += event["text"]
                 if stream_text:

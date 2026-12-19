@@ -51,15 +51,51 @@ with control over privacy and spending.
 
 The main pieces of the [PRD](docs/final-product/PRD.md) that the prototype does not have yet:
 
-- **Database connections**: Postgres, MySQL, SQLite and MongoDB, with tested and encrypted credentials, rules
-  for who may add and use a connection, read-only by default, a SQL guard, and approval before any write.
+- **More databases**: the prototype connects SQLite and Postgres read-only behind a SQL guard; MySQL and MongoDB,
+  encrypted stored credentials and approved writes are still to come.
 - **Sign in with GitHub and Google**, and private GitHub repositories as knowledge through the GitHub sign-in.
 - **A model-driven agent**: the model plans over several steps (search, query a database, calculate, answer)
   instead of the prototype's fixed router, with subagents and turn limits.
 - **Open tools and MCP**: web search, HTTP requests, date and time, and any MCP server added from the UI.
-- **Versions**: publish an agent, keep its history and compare versions.
 - **Better retrieval**: keyword and vector search together with reranking, background ingestion, object storage.
-- **Operations**: evals in the app, audit log, API tokens, rate limits, HTTPS and monitoring.
+- **Operations**: API tokens, HTTPS, monitoring and backups for a hosted deployment.
+
+## Phase 2 (hackathon) requirements
+
+| Requirement | What is in the app | Evidence |
+|---|---|---|
+| **R1** Agent builder and deployment | One sentence → validated five-block pipeline on the canvas; PDF/DOCX upload (50 pages ready in about 1 minute); share link and website widget; version history, compare and rollback | `tests/test_share*.py`, `tests/test_versions*.py`, `tests/test_e2e_main_flow_db.py` |
+| **R2** Grounded multilingual answers with evaluation | Every sentence cites its passage; unsupported sentences removed; questions outside the documents refused; Evaluation page generates a test set and reports accuracy, faithfulness, refusals and Telugu → English retrieval | Evaluation page (accuracy 100%, faithfulness 1.00, refused 4/4, Telugu 15/15 on the clinic handbook), `tests/test_evals*.py` |
+| **R3** Guardrails and usage analytics | Phone, Aadhaar, email and PAN masked before the model and in logs; prompt injection blocked in English, Telugu and Hindi (10/10 attacks, 0/10 false alarms); Analytics page with unanswered questions; 30 questions a minute per share link | `tests/test_guardrails_r3.py`, `tests/data/injection_attacks.json`, `tests/test_analytics_db.py` |
+| **R4** Roles and protection of documents | Admin, Builder and End user; every action checked on the server (403); rate limits (429); input validation; safe errors; argon2 password hashes; secrets only in `.env`; Audit log page for admins | [docs/ROLES.md](docs/ROLES.md), `tests/test_roles_r4_db.py` |
+| **R5** Telugu, Hindi and small phones | Every main screen in English, తెలుగు and हिन्दी with a switch; answers read aloud (te-IN, hi-IN, en-IN); no sideways scrolling at 360 px; 5-step tour, replayable from Settings | [Lighthouse accessibility 100](docs/results/lighthouse/README.md), `web/src/i18n/i18n.test.js` |
+| **NFR** Speed, tests, setup | Answers in about 1 second (95th percentile 1.3 s, target 5 s); 512 api + 48 web tests, backend coverage 87%; one end-to-end test of the main flow; one-command setup | [docs/results/performance.md](docs/results/performance.md), [docs/results/coverage.txt](docs/results/coverage.txt) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  user["Browser or phone<br/>(builder, end user, admin)"] --> web
+  visitor["Visitor with a share link<br/>or website widget"] --> web
+  subgraph docker["docker compose up (one laptop or server)"]
+    web["web: React + React Flow<br/>served by nginx :3000"] -->|/api| api
+    api["api: FastAPI :8000<br/>auth, roles, rate limits, audit"] --> pipe
+    subgraph pipe["Agent pipeline (every question)"]
+      direction LR
+      i["Input<br/>language"] --> g["Guardrails<br/>mask PII, block injection"] --> r["Router"] --> a["Agent<br/>search + tools + model"] --> o["Output<br/>check citations"]
+    end
+    api --> db[("db: Postgres 16 + pgvector<br/>users, projects, agents, versions,<br/>chunks + vectors, analytics, audit")]
+    a --> ollama["ollama<br/>bge-m3 embeddings, local Qwen"]
+    a --> mcp["mcp-runner<br/>orders tool (approval for writes)"]
+  end
+  a -->|"free tier, with fallback"| cloud["Groq GPT-OSS 120B<br/>Gemini 2.5 Flash"]
+```
+
+A question goes through the five stages: the input stage detects the language (including Telugu and Hindi in
+English letters), guardrails hide personal data and stop prompt injection before any model sees the question,
+the router decides whether to search the documents or use a tool, the agent searches pgvector with multilingual
+bge-m3 embeddings and asks the model (Groq first, then Gemini, then local Qwen), and the output stage keeps only
+sentences their cited passage supports. Details: [docs/TECHNICAL_DETAILS.md](docs/TECHNICAL_DETAILS.md).
 
 ## Run it (Windows)
 
@@ -82,9 +118,37 @@ The demo account's email is printed at the end; its password is in `.env.demo-ac
 | Stop | `docker compose stop` |
 | Pull the latest code | `git pull`, then run `setup.cmd` again (it rebuilds) |
 | Setup without questions | `powershell -ExecutionPolicy Bypass -File setup.ps1 -Yes` |
-| Run every test | `powershell -ExecutionPolicy Bypass -File scripts\test-all.ps1` |
 
 If the setup stops on a slow connection, run it again; finished downloads are kept.
+
+### Environment variables
+
+`setup.cmd` writes `.env` for you; [.env.example](.env.example) lists every setting with comments. The main ones:
+
+| Variable | What it is |
+|---|---|
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Database login (the setup picks a random password) |
+| `GROQ_API_KEY`, `GEMINI_API_KEY` | Free API keys; leave empty to use only the local model |
+| `GROQ_MODEL`, `GEMINI_MODEL` | Cloud models (defaults: `openai/gpt-oss-120b`, `gemini-2.5-flash`) |
+| `OLLAMA_CHAT_MODEL`, `OLLAMA_BACKUP_MODEL`, `OLLAMA_EMBED_MODEL` | Local models (Qwen) and the embedding model (`bge-m3`) |
+| `LOCAL_ONLY` | `true` sends no question or document to a cloud model |
+| `RATE_ASK_PER_MIN`, `RATE_UPLOAD_PER_MIN`, `RATE_WRITE_PER_MIN` | Per-person limits (defaults 20, 10, 60 a minute) |
+| `SESSION_HOURS`, `COOKIE_SECURE`, `INVITATION_DAYS` | Sign-in length, HTTPS-only cookie, invitation validity |
+| `GITHUB_TOKEN` | Optional, for private repositories and higher download limits |
+
+Never commit `.env`; it is git-ignored.
+
+### Tests and checks
+
+| Check | Command (PowerShell, app running) | Result |
+|---|---|---|
+| Every test, with backend coverage | `powershell -ExecutionPolicy Bypass -File scripts\test-all.ps1` | 512 api + 48 web tests; coverage report in `docs/results/coverage.txt` (fails under 60%) |
+| End-to-end main flow | included above: `tests/test_e2e_main_flow_db.py` | company → roles → upload → generate agent → publish → cited answer → share link → blocked attack → analytics → audit log |
+| Answer speed | `python scripts\perf.py` (uses about 12 free Groq requests) | `docs/results/performance.md` |
+| Accessibility at 360 px | see [docs/results/lighthouse](docs/results/lighthouse/README.md) | Lighthouse 100 |
+
+The tests never call Groq or Gemini (keys are blanked and models are faked) and use a separate `bharat_test`
+database, so they cost nothing and never touch your data.
 
 ## Learn more
 

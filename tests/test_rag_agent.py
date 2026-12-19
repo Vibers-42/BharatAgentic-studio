@@ -335,11 +335,11 @@ def test_rewrite_never_switches_models_it_falls_back_to_the_earlier_question(mon
     searched = _searches(monkeypatch, lambda q: [HANDOFF] if "project" in q else [])
     real = generate.stream
 
-    def stream(model, system, prompt, local_only=False):
+    def stream(model, system, prompt, local_only=False, **kwargs):
         if system == conversation.REWRITE_SYSTEM:
             yield {"fallback": {"from": model, "to": "local", "code": "quota_minute", "reason": "429"}}
             raise AssertionError("the rewrite must stop at the first fallback")
-        yield from real(model, system, prompt, local_only)
+        yield from real(model, system, prompt, local_only, **kwargs)
     monkeypatch.setattr(agent.generate, "stream", stream)
     _models(monkeypatch)
     history = [("user", "What is this project about?"), ("assistant", FIRST_ANSWER)]

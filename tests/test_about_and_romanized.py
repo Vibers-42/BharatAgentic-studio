@@ -52,7 +52,7 @@ def run_question(question, graph, monkeypatch, retrieved=()):
 
     systems = []
 
-    def fake_stream(model, system, text, local_only=False):
+    def fake_stream(model, system, text, local_only=False, **kwargs):
         systems.append(system)
         yield {"text": "BharatAgent Studio builds assistants."}
         yield {"done": generate.Generation(text="BharatAgent Studio builds assistants.", model="groq", model_id="t",

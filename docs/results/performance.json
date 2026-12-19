@@ -1,0 +1,152 @@
+{
+  "when": "2026-12-19T16:53:24",
+  "model": "groq",
+  "target_ms": 5000,
+  "passed": true,
+  "answers": {
+    "n": 12,
+    "median_ms": 918,
+    "p95_ms": 1286,
+    "max_ms": 1454,
+    "mean_ms": 934
+  },
+  "api": {
+    "n": 30,
+    "median_ms": 6,
+    "p95_ms": 8,
+    "max_ms": 8,
+    "mean_ms": 6
+  },
+  "uploads": [
+    {
+      "file": "refund-policy.pdf",
+      "ms": 278
+    },
+    {
+      "file": "hostel-rules.pdf",
+      "ms": 125
+    }
+  ],
+  "questions": [
+    {
+      "lang": "en",
+      "question": "How much is refunded if a lab test is cancelled before the sample is collected?",
+      "ms": 1017,
+      "ok": true,
+      "model": "groq:openai/gpt-oss-120b",
+      "fallback": false,
+      "cited": true,
+      "server_ms": 906
+    },
+    {
+      "lang": "en",
+      "question": "What time do the hostel gates close at night?",
+      "ms": 612,
+      "ok": true,
+      "model": "groq:openai/gpt-oss-120b",
+      "fallback": false,
+      "cited": true,
+      "server_ms": 512
+    },
+    {
+      "lang": "te",
+      "question": "ల్యాబ్ టెస్ట్ రద్దు చేస్తే ఎంత రీఫండ్ వస్తుంది?",
+      "ms": 1111,
+      "ok": true,
+      "model": "groq:openai/gpt-oss-120b",
+      "fallback": false,
+      "cited": true,
+      "server_ms": 970
+    },
+    {
+      "lang": "hi",
+      "question": "हॉस्टल का गेट रात को कितने बजे बंद होता है?",
+      "ms": 840,
+      "ok": true,
+      "model": "groq:openai/gpt-oss-120b",
+      "fallback": false,
+      "cited": true,
+      "server_ms": 741
+    },
+    {
+      "lang": "te-latn",
+      "question": "lab test cancel chesthe refund enta vastundi?",
+      "ms": 1454,
+      "ok": true,
+      "model": "groq:openai/gpt-oss-120b",
+      "fallback": false,
+      "cited": true,
+      "server_ms": 1342
+    },
+    {
+      "lang": "hi-latn",
+      "question": "hostel mein guest ko kitne baje tak rukne ki anumati hai?",
+      "ms": 744,
+      "ok": true,
+      "model": "groq:openai/gpt-oss-120b",
+      "fallback": false,
+      "cited": true,
+      "server_ms": 641
+    },
+    {
+      "lang": "en",
+      "question": "Is a consultation fee refundable after the doctor has seen the patient?",
+      "ms": 767,
+      "ok": true,
+      "model": "groq:openai/gpt-oss-120b",
+      "fallback": false,
+      "cited": true,
+      "server_ms": 663
+    },
+    {
+      "lang": "en",
+      "question": "Can students cook in their hostel rooms?",
+      "ms": 605,
+      "ok": true,
+      "model": "groq:openai/gpt-oss-120b",
+      "fallback": false,
+      "cited": false,
+      "server_ms": 547
+    },
+    {
+      "lang": "te",
+      "question": "హాస్టల్‌లో అతిథులు ఎంతసేపు ఉండవచ్చు?",
+      "ms": 995,
+      "ok": true,
+      "model": "groq:openai/gpt-oss-120b",
+      "fallback": false,
+      "cited": true,
+      "server_ms": 886
+    },
+    {
+      "lang": "hi",
+      "question": "सैंपल लेने के बाद टेस्ट रद्द करने पर रिफ़ंड मिलता है?",
+      "ms": 1111,
+      "ok": true,
+      "model": "groq:openai/gpt-oss-120b",
+      "fallback": false,
+      "cited": true,
+      "server_ms": 1012
+    },
+    {
+      "lang": "en",
+      "question": "Is there an ATM in the clinic?",
+      "ms": 1149,
+      "ok": true,
+      "model": "gemini:gemini-2.5-flash",
+      "fallback": true,
+      "cited": false,
+      "server_ms": 982
+    },
+    {
+      "lang": "en",
+      "question": "How long does a refund take to reach my account?",
+      "ms": 808,
+      "ok": true,
+      "model": "groq:openai/gpt-oss-120b",
+      "fallback": false,
+      "cited": true,
+      "server_ms": 711
+    }
+  ]
+}

@@ -51,6 +51,8 @@ def chain_for(model: str, local_only: bool = False) -> list[str]:
 MAX_TRIES = 2               # first try + one retry, per provider
 BACKOFF_SECONDS = 2.0       # wait before the retry when the provider gives no Retry-After
 MAX_WAIT_SECONDS = 20.0     # a longer requested wait is not waited for; we fall back instead
+CHAT_MAX_WAIT_SECONDS = 2.0  # NFR: a person is waiting for a chat answer, so a busy free model gets at most this
+                             # long before the next model answers instead (target: an answer in under 5 s)
 sleep = time.sleep          # module-level so tests can skip real waits
 
 
@@ -88,7 +90,8 @@ def model_ids() -> dict[str, str]:
     return {key: p.model_id() for key, p in PROVIDERS.items()}
 
 
-def stream(model: str, system: str, prompt: str, local_only: bool = False) -> Iterator[dict]:
+def stream(model: str, system: str, prompt: str, local_only: bool = False,
+           max_wait: float = MAX_WAIT_SECONDS) -> Iterator[dict]:
     """Yields {"text": piece} while writing, {"reset": {...}} if a model failed after writing some text
     (the partial text must be discarded), {"fallback": {...}} when switching to a local model,
     and finally {"done": Generation}."""
@@ -119,7 +122,7 @@ def stream(model: str, system: str, prompt: str, local_only: bool = False) -> It
                 if not exc.fallback:
                     raise
                 wait = exc.retry_after if exc.retry_after is not None else BACKOFF_SECONDS
-                if exc.retryable and try_number < MAX_TRIES and wait <= MAX_WAIT_SECONDS:
+                if exc.retryable and try_number < MAX_TRIES and wait <= max_wait:
                     sleep(wait)
                     continue
                 break  # not worth retrying (or retried already): move on to the next model
