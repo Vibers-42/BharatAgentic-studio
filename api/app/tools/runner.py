@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from ..pipeline.graph import Node
 from .. import databases
-from . import calculator, mcp_client
+from . import calculator, mcp_client, open_tools
 
 
 @dataclass
@@ -31,6 +31,8 @@ def label(node: Node, tool: str) -> str:
         return "calculator"
     if node.type == "tool_sql":
         return f"{node.config.get('name') or 'database'}.{tool}"
+    if node.type in ("tool_datetime", "tool_web"):
+        return tool
     return f"{node.config.get('server')}.{tool}"
 
 
@@ -64,6 +66,9 @@ def describe(nodes: list[Node]) -> list[dict]:
                         "description": "Exact arithmetic on numbers, e.g. '1200 * 80%' or '(300 + 3500) / 2'."})
         elif node.type == "tool_sql":
             out.extend(_sql_tools(node))
+        elif node.type in ("tool_datetime", "tool_web"):
+            listed = open_tools.DATETIME_TOOLS if node.type == "tool_datetime" else open_tools.WEB_TOOLS
+            out.extend({"node_id": node.id, "read_only": True, **t} for t in listed)
         elif node.type == "tool_mcp":
             server = node.config.get("server", "")
             try:
@@ -113,11 +118,15 @@ def run(call: ToolCall, connected: dict[str, Node]) -> dict:
             result["output"] = databases.as_text(out)
             result["table"] = {"columns": out["columns"], "rows": out["rows"][:20], "truncated": out["truncated"]
                                or len(out["rows"]) > 20, "changed": out["changed"], "sql": out["sql"]}
+        elif node.type == "tool_datetime":
+            result["output"] = open_tools.run_datetime(call.tool, call.args)
+        elif node.type == "tool_web":
+            result["output"] = open_tools.run_web(call.tool, call.args)
         else:
             raise PermissionError(f"Node '{node.id}' is not a tool.")
         result["ok"] = True
-    except (calculator.CalculatorError, mcp_client.MCPError, databases.DatabaseError, PermissionError, TypeError,
-            ValueError) as exc:
+    except (calculator.CalculatorError, mcp_client.MCPError, databases.DatabaseError, open_tools.OpenToolError,
+            PermissionError, TypeError, ValueError) as exc:
         result["ok"], result["error"] = False, str(exc)
     result["ms"] = round((time.perf_counter() - start) * 1000)
     return result

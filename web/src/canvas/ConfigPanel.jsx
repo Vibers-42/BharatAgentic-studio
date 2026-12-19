@@ -10,7 +10,7 @@ import { t, useLang } from "../i18n/index.js";
 import { kindLabel } from "./PipelineNode.jsx";
 
 const CHECKS = ["empty", "abuse", "off_topic"];
-const ABOUT = ["input", "router", "output", "tool_calculator"];
+const ABOUT = ["input", "router", "output", "tool_calculator", "tool_datetime", "tool_web"];
 
 function Field({ label, children, hint }) {
   return (

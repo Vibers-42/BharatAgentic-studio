@@ -22,6 +22,8 @@ MAX_SOURCES = 4
 DESIGN_ATTEMPTS = 2  # one retry when the reply holds no readable JSON
 SOURCE_KINDS = {"pdf": "source_doc", "url": "source_doc", "repo": "source_repo"}
 TOOLS = {"calculator": ("tool_calculator", {}),
+         "dates": ("tool_datetime", {}),
+         "web": ("tool_web", {}),
          "orders": ("tool_mcp", {"server": "orders-db", "mode": "read_only"}),
          # Lookups plus actions that change orders (cancel). Every action waits for the user's Approve.
          "orders_actions": ("tool_mcp", {"server": "orders-db", "mode": "read_write", "allow_write": True})}
@@ -37,7 +39,7 @@ only, no other text, in exactly this shape:
   "language": "en" | "te" | "hi",
   "instructions": "2-4 sentences: the agent's role, audience and tone (no rules about citations; those are fixed)",
   "sources": [{"kind": "pdf" | "url" | "repo", "title": "what document this is", "url": "only if the user gave one", "use_source_id": null}],
-  "tools": ["calculator", "orders" or "orders_actions"],
+  "tools": ["calculator", "dates", "web", "orders" or "orders_actions"],
   "guardrails": ["empty", "abuse", "off_topic"],
   "local_only": false,
   "reasons": ["one short line for each source, tool and the language you chose, saying why in plain words a clinic or college office would use (no field or block names; not for name or summary)"],
@@ -50,6 +52,9 @@ Blocks you can choose:
   out of "sources"). If one of the EXISTING project sources listed below fits, set "use_source_id" to its id
   instead of asking for a new one.
 - tools: "calculator" when answers need arithmetic (fees, refunds, percentages, totals, discounts);
+  "dates" when users ask about dates, deadlines or how many days are left (today's date in India, days between
+  dates); "web" only when users need general knowledge beyond the documents (a Wikipedia search) or to read a
+  public web page they link to;
   "orders" only for looking up orders / order status in the demo orders system; "orders_actions" instead of
   "orders" when users must also be able to cancel orders (each cancellation waits for the user's approval).
   Use [] when no tool is needed.
@@ -94,6 +99,8 @@ PLAIN_NAMES = [(re.compile(r"\borders_actions\b(?:\s+tool)?", re.I), "the orders
                (re.compile(r"\buse_source_id\b", re.I), "an existing project source"),
                (re.compile(r"\bsource_doc\b|\bsource_repo\b", re.I), "a source"),
                (re.compile(r"\btool_calculator\b", re.I), "the calculator"),
+               (re.compile(r"\btool_datetime\b", re.I), "the date & time tool"),
+               (re.compile(r"\btool_web\b", re.I), "the web tool"),
                (re.compile(r"\btool_mcp\b", re.I), "the orders tool"),
                (re.compile(r"\blocal_only\b", re.I), "Local only"),
                (re.compile(r"\s*\(id \d+\)"), "")]

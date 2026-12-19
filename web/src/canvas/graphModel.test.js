@@ -6,10 +6,12 @@ import {
 } from "./graphModel.js";
 
 describe("node types", () => {
-  it("covers the nine node types of the handoff plus the Database tool", () => {
+  it("covers the nine node types of the handoff plus the Database, Date & time and Web tools", () => {
     const types = new Set(Object.values(NODE_KINDS).map((k) => k.type));
     expect([...types].sort()).toEqual(["agent", "guardrails", "input", "output", "router", "source_doc",
-      "source_repo", "tool_calculator", "tool_mcp", "tool_sql"]);
+      "source_repo", "tool_calculator", "tool_datetime", "tool_mcp", "tool_sql", "tool_web"]);
+    expect(kindOf("tool_datetime", {})).toBe("datetime");
+    expect(kindOf("tool_web", {})).toBe("web");
   });
 
   it("shows a Database block's connection and write mode", () => {
