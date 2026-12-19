@@ -136,6 +136,9 @@ export default function AnswerCard({ streamed, result, busy, toolCalls }) {
         </details>
       )}
       {result.warnings?.map((w) => <p key={w} className="note warn"><Icon name="alert" size={13} /> {w}</p>)}
+      {result.masked?.length > 0 && (
+        <p className="note"><Icon name="lock" size={13} /> Personal data hidden before the AI saw it: {result.masked.join(", ")}.</p>
+      )}{/* Task 4 */}
       {result.cost && result.comparison?.length > 0 && (
         <p className="note muted">{comparisonText(result.comparison, used)} Estimates, not a bill.</p>
       )}

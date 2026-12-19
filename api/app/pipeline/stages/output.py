@@ -30,6 +30,8 @@ def run(ctx: RunContext, node: Node) -> dict:
     return {
         "answer": ctx.block_reason if ctx.blocked else ctx.answer,
         "blocked": ctx.blocked,
+        "block_rule": ctx.block_rule or None,  # Task 4: which guardrail rule blocked it
+        "masked": ctx.masked,         # Task 4: personal data hidden before any model saw it
         "language": ctx.language,
         "roman": ctx.roman,           # True: Telugu/Hindi typed in English letters, answered the same way
         "language_match": matches,    # False: the model answered in another language (None: no model answer)

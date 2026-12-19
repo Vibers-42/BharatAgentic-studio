@@ -27,6 +27,8 @@ class RunContext:
     roman: bool = False                     # input: Telugu/Hindi typed in English letters; answer the same way
     blocked: bool = False                   # guardrails: True stops router and agent
     block_reason: str = ""
+    block_rule: str = ""                    # Task 4: which rule blocked it (e.g. "instruction_override")
+    masked: list = field(default_factory=list)  # Task 4: kinds of personal data hidden ("phone", "aadhaar")
     route: str = ""                         # router: "search", "tool" or "direct"
     about_app: bool = False                 # router: the question is about BharatAgent Studio itself
     sources: list[Node] = field(default_factory=list)  # agent: sources drawn into the agent

@@ -133,6 +133,9 @@ export default function ConfigPanel({ node, models, project, sources = [], canEd
               {label}
             </label>
           ))}
+          <span className="field-label">Always on</span>
+          <span className="check-row muted"><Icon name="lock" size={13} /> Prompt-injection attempts (English, Telugu, Hindi)</span>
+          <span className="check-row muted"><Icon name="lock" size={13} /> Hide phone, Aadhaar, email and PAN numbers</span>
         </div>
       )}
 

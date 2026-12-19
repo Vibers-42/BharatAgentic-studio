@@ -21,12 +21,13 @@ from fastapi.responses import StreamingResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
-from .. import budgets, knowledge, usage, versions
+from .. import analytics, budgets, knowledge, usage, versions
 from ..access import project_access, require_conversation, require_graph, require_project
 from ..auth import User, current_user
 from ..config import settings
 from ..db import get_conn
 from ..models import pricing
+from ..pii import mask_text
 from ..models.generate import AllProvidersFailed, LocalOnlyError, is_local
 from ..pipeline import designer
 from ..tools import approvals
@@ -283,7 +284,7 @@ def run(req: RunRequest, stream: bool = True, user: User = Depends(current_user)
     history, previous_citations = _history(conversation["id"]) if conversation else ([], [])
     if conversation:
         try:
-            _save_message(conversation["id"], "user", req.question, req.request_id)
+            _save_message(conversation["id"], "user", mask_text(req.question), req.request_id)  # Task 4: masked
         except Exception as exc:
             if "messages_conversation_id_request_id_role_key" in str(exc):
                 raise HTTPException(409, "This question was already sent (same request id).") from None
@@ -298,7 +299,7 @@ def run(req: RunRequest, stream: bool = True, user: User = Depends(current_user)
 
     def guarded():
         """Re-check access while streaming; store the final answer (or the error) in the conversation."""
-        last_check = time.monotonic()
+        last_check = started = time.monotonic()
         for warning in budget_warnings:
             yield {"type": "budget", "stage": "input", "node_id": None, "level": "warning", "message": warning}
         for ev in events:
@@ -314,6 +315,9 @@ def run(req: RunRequest, stream: bool = True, user: User = Depends(current_user)
                 yield {"type": "error", "stage": "output", "node_id": None, "code": "access_revoked",
                        "message": "Your access to this project was removed."}
                 return
+            if req.graph is None and ev["type"] in ("result", "error"):  # Task 4: chat questions, not canvas tests
+                analytics.record(project_id, req.graph_id, "chat", req.question, ev if ev["type"] == "result" else None,
+                                 int((time.monotonic() - started) * 1000), req.language)
             if conversation and ev["type"] == "result":
                 _save_message(conversation["id"], "assistant", ev.get("answer") or "", req.request_id, "ok", ev)
             elif conversation and ev["type"] == "error":

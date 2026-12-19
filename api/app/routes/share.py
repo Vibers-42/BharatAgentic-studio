@@ -12,13 +12,14 @@ Public endpoints (no sign-in, no cookies needed):
 A visitor never sees the agent's settings or sources, and cannot approve tool calls, so tools that change data
 are refused. Unknown, revoked or archived links all answer the same 404, so links cannot be probed."""
 
+import time
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from .. import budgets, knowledge, share
+from .. import analytics, budgets, knowledge, share
 from ..access import not_found, require_graph
 from ..auth import User, current_user
 from ..config import settings
@@ -113,6 +114,7 @@ def public_ask(slug: str, req: AskRequest):
 
     owner = {"org_id": link.org_id, "project_id": link.project_id, "graph_id": link.graph_id, "conversation_id": None}
     result, error = None, None
+    started = time.monotonic()
     # can_approve=False: nobody on a public page may approve a tool that changes data, so such calls are refused.
     for ev in run_pipeline(graph, req.question, req.language, model, link.created_by, knowledge.scope_of(link.project_id),
                            local_only, source_map=source_map, owner=owner, can_approve=False):
@@ -120,6 +122,8 @@ def public_ask(slug: str, req: AskRequest):
             result = ev
         elif ev["type"] == "error":
             error = ev
+    analytics.record(link.project_id, link.graph_id, "share", req.question, result,  # Task 4
+                     int((time.monotonic() - started) * 1000), req.language)
     if result is None:
         message = (error or {}).get("message") or "No answer could be produced."
         raise HTTPException(503, f"The assistant could not answer right now. {message}")
