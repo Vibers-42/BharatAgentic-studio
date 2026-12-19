@@ -23,7 +23,7 @@ MAX_ENTRIES = 2000
 MAX_ROWS_XLSX, MAX_SHEETS, MAX_COLS = 2000, 5, 30
 MAX_ROWS_CSV = 5000
 KINDS = {".pdf": "pdf", ".txt": "text", ".md": "markdown", ".markdown": "markdown", ".docx": "docx", ".csv": "csv",
-         ".xlsx": "xlsx"}
+         ".xlsx": "xlsx", ".html": "html", ".htm": "html"}
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 
@@ -35,14 +35,14 @@ def kind_for(file_name: str, data: bytes) -> str:
     ext = Path(file_name).suffix.lower()
     kind = KINDS.get(ext)
     if kind is None:
-        raise ExtractError(f"'{file_name}' is not a supported file. Supported: PDF, TXT, Markdown, DOCX, CSV, XLSX.")
+        raise ExtractError(f"'{file_name}' is not a supported file. Supported: PDF, TXT, Markdown, HTML, DOCX, CSV, XLSX.")
     if not data:
         raise ExtractError(f"'{file_name}' is empty.")
     if kind == "pdf" and not data.startswith(b"%PDF-"):
         raise ExtractError(f"'{file_name}' is not a PDF file.")
     if kind in ("docx", "xlsx") and not data.startswith(b"PK\x03\x04"):
         raise ExtractError(f"'{file_name}' is not a valid {ext[1:].upper()} file.")
-    if kind in ("text", "markdown", "csv") and b"\x00" in data[:4096]:
+    if kind in ("text", "markdown", "csv", "html") and b"\x00" in data[:4096]:
         raise ExtractError(f"'{file_name}' looks like a binary file, not text.")
     return kind
 
@@ -119,6 +119,10 @@ def _xlsx(path: Path) -> str:
 def extract_text(kind: str, path: Path) -> str:
     if kind in ("text", "markdown"):
         text = path.read_bytes().decode("utf-8-sig", errors="replace")
+    elif kind == "html":
+        from .webpage import html_to_text
+        title, body = html_to_text(path.read_bytes().decode("utf-8-sig", errors="replace"))
+        text = (f"{title}\n\n" if title else "") + body
     elif kind == "docx":
         text = _docx(path)
     elif kind == "csv":

@@ -29,6 +29,7 @@ ACTIONS = {
     ("DELETE", "/projects/{project_id}/members/{member_id}"): "project.member_removed",
     ("POST", "/projects/{project_id}/sources/file"): "document.uploaded",
     ("POST", "/projects/{project_id}/sources/url"): "document.added",
+    ("POST", "/projects/{project_id}/sources/text"): "document.added",
     ("POST", "/projects/{project_id}/sources/repo"): "document.added",
     ("POST", "/sources/{source_id}/file"): "document.replaced",
     ("DELETE", "/sources/{source_id}"): "document.deleted",

@@ -13,8 +13,8 @@ import Databases from "./Databases.jsx";
 import McpServers from "./McpServers.jsx";
 import { useLang } from "./i18n/index.js";
 
-const ACCEPT = ".pdf,.txt,.md,.markdown,.docx,.csv,.xlsx";
-const KIND_ICON = { pdf: "pdf", url: "url", repo: "repo", text: "pdf", markdown: "pdf", docx: "pdf", csv: "dashboard", xlsx: "dashboard" };
+const ACCEPT = ".pdf,.txt,.md,.markdown,.html,.htm,.docx,.csv,.xlsx";
+const KIND_ICON = { pdf: "pdf", url: "url", repo: "repo", text: "pdf", markdown: "pdf", html: "url", docx: "pdf", csv: "dashboard", xlsx: "dashboard" };
 const size = (b) => (b == null ? "" : b < 1024 * 1024 ? `${(b / 1024).toFixed(0)} KB` : `${(b / 1048576).toFixed(1)} MB`);
 
 export default function Knowledge({ project, reloadProjects }) {
@@ -26,6 +26,7 @@ export default function Knowledge({ project, reloadProjects }) {
   const [msg, setMsg] = useState(null);
   const [link, setLink] = useState("");
   const [linkKind, setLinkKind] = useState("url");
+  const [pasteTitle, setPasteTitle] = useState("");
   const [open, setOpen] = useState(null);
   const [dragOver, setDragOver] = useState(false);
   const [ask, dialog] = useConfirm();
@@ -61,6 +62,11 @@ export default function Knowledge({ project, reloadProjects }) {
   const sendFile = (file) => file && run(t("knowledge.uploading", { name: file.name }), () => upload(`/projects/${project.id}/sources/file?background=1`, file, setProgress), started);
   const addLink = (e) => {
     e.preventDefault();
+    if (linkKind === "text") {
+      run(t("knowledge.indexing", { name: pasteTitle }), () => api(`/projects/${project.id}/sources/text?background=1`,
+        { method: "POST", body: { title: pasteTitle.trim(), text: link } }), (r) => { setLink(""); setPasteTitle(""); return started(r); });
+      return;
+    }
     const url = link.trim();
     run(t("knowledge.indexing", { name: url }), () => api(`/projects/${project.id}/sources/${linkKind}?background=1`, { method: "POST", body: { url } }), (r) => { setLink(""); return started(r); });
   };
@@ -95,11 +101,24 @@ export default function Knowledge({ project, reloadProjects }) {
             <div className="segmented" role="radiogroup" aria-label={t("knowledge.linkType")}>
               <button type="button" role="radio" aria-checked={linkKind === "url"} className={linkKind === "url" ? "on" : ""} onClick={() => setLinkKind("url")}>{t("knowledge.docsPage")}</button>
               <button type="button" role="radio" aria-checked={linkKind === "repo"} className={linkKind === "repo" ? "on" : ""} onClick={() => setLinkKind("repo")}>{t("knowledge.repo")}</button>
+              <button type="button" role="radio" aria-checked={linkKind === "text"} className={linkKind === "text" ? "on" : ""} onClick={() => setLinkKind("text")}>{t("knowledge.pasteText")}</button>
             </div>
-            <input value={link} onChange={(e) => setLink(e.target.value)} disabled={!!busy} inputMode="url" aria-label={linkKind === "repo" ? t("knowledge.repoAddress") : t("knowledge.docsAddress")}
-              placeholder={linkKind === "repo" ? "https://github.com/owner/repo" : "https://docs.example.com/page"} />
-            <button className="btn" disabled={!!busy || !link.trim()}>{linkKind === "repo" ? t("knowledge.download") : t("knowledge.fetch")}</button>
-            <span className="field-hint">{linkKind === "repo" ? t("knowledge.repoHint") : t("knowledge.urlHint")}</span>
+            {linkKind === "text" ? (
+              <>
+                <input value={pasteTitle} onChange={(e) => setPasteTitle(e.target.value)} disabled={!!busy} maxLength={120}
+                  aria-label={t("knowledge.pasteTitle")} placeholder={t("knowledge.pasteTitle")} />
+                <textarea rows={5} value={link} onChange={(e) => setLink(e.target.value)} disabled={!!busy} maxLength={200000}
+                  aria-label={t("knowledge.pasteBody")} placeholder={t("knowledge.pasteBody")} />
+                <button className="btn" disabled={!!busy || !link.trim() || !pasteTitle.trim()}>{t("knowledge.addText")}</button>
+              </>
+            ) : (
+              <>
+              <input value={link} onChange={(e) => setLink(e.target.value)} disabled={!!busy} inputMode="url" aria-label={linkKind === "repo" ? t("knowledge.repoAddress") : t("knowledge.docsAddress")}
+                placeholder={linkKind === "repo" ? "https://github.com/owner/repo" : "https://docs.example.com/page"} />
+              <button className="btn" disabled={!!busy || !link.trim()}>{linkKind === "repo" ? t("knowledge.download") : t("knowledge.fetch")}</button>
+              </>
+            )}
+            <span className="field-hint">{linkKind === "repo" ? t("knowledge.repoHint") : linkKind === "text" ? t("knowledge.pasteHint") : t("knowledge.urlHint")}</span>
           </form>
         </div>
       ) : <p className="note"><Icon name="info" size={14} /> {t("knowledge.readOnly")}</p>}
