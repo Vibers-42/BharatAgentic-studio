@@ -49,7 +49,7 @@ const MAIN = ["App.jsx", "Landing.jsx", "AuthPages.jsx", "Overview.jsx", "Chat.j
   "Knowledge.jsx", "Settings.jsx", "Onboarding.jsx", "SpeakButton.jsx", "LangSwitch.jsx",
   // Builder, results and admin screens (translated after R5's main screens).
   "Audit.jsx", "Members.jsx", "Analytics.jsx", "Status.jsx", "Evals.jsx", "Projects.jsx", "Dashboard.jsx",
-  "Databases.jsx", "McpServers.jsx", "ApprovalCard.jsx", "canvas/Builder.jsx", "canvas/ConfigPanel.jsx", "canvas/DesignDialog.jsx",
+  "Databases.jsx", "McpServers.jsx", "ApiTokens.jsx", "ApprovalCard.jsx", "canvas/Builder.jsx", "canvas/ConfigPanel.jsx", "canvas/DesignDialog.jsx",
   "canvas/PipelineNode.jsx", "canvas/RunConsole.jsx", "canvas/SharePanel.jsx", "canvas/Versions.jsx"];
 const here = dirname(fileURLToPath(import.meta.url));
 // Product and language names that stay the same in every language.

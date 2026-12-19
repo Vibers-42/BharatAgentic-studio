@@ -22,6 +22,7 @@ from .pii import install_log_masking  # Task 4
 from .routes import audit as audit_routes  # Task 5
 from .routes import oauth as oauth_routes  # sign in with GitHub / Google
 from .routes import mcp_servers as mcp_server_routes  # MCP servers added from the screen
+from .routes import api_tokens as api_token_routes  # personal API tokens for programs
 from .audit import AuditMiddleware  # Task 5
 from .ratelimit import RateLimitMiddleware  # Task 5
 
@@ -41,7 +42,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Content-Type", "X-CSRF-Token"],
+    allow_headers=["Content-Type", "X-CSRF-Token", "Authorization"],
     allow_credentials=False,
 )
 # Task 5 (R4): critical actions go to the audit log; too many requests get 429. The last one added runs first, so a
@@ -71,6 +72,7 @@ async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
 
 app.include_router(health.router)          # /health is public; /status needs a session (see health.py)
 app.include_router(auth.router)
+app.include_router(api_token_routes.router)
 app.include_router(oauth_routes.router)  # sign in with GitHub / Google
 app.include_router(orgs.router)
 app.include_router(projects.router)

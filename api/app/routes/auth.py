@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from .. import audit  # Task 5
 from ..auth import (COOKIE, EMAIL, User, check_password_rules, clear_session_cookie, create_session, current_user,
                     hash_password, login_limiter, normalize_email, revoke_all_sessions, revoke_session,
-                    set_session_cookie, user_from_token, verify_password)
+                    session_user, set_session_cookie, user_from_token, verify_password)
 from ..db import get_conn
 
 router = APIRouter(prefix="/auth")
@@ -123,7 +123,7 @@ def login(req: LoginRequest, request: Request, response: Response):
 
 
 @router.post("/logout")
-def logout(response: Response, user: User = Depends(current_user)):
+def logout(response: Response, user: User = Depends(session_user)):
     revoke_session(user.session_id)
     clear_session_cookie(response)
     return {"ok": True}
@@ -135,7 +135,7 @@ def me(user: User = Depends(current_user)):
 
 
 @router.post("/password")
-def change_password(req: PasswordRequest, request: Request, response: Response, user: User = Depends(current_user)):
+def change_password(req: PasswordRequest, request: Request, response: Response, user: User = Depends(session_user)):
     """Change the password (or set a first one, for an account made with GitHub or Google); every other session
     of this account is signed out."""
     with get_conn() as conn:

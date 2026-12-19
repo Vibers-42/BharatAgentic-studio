@@ -878,3 +878,4 @@ html, body { overflow-x: hidden; }
 .linked-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; border-top: 1px solid var(--border); }
 .linked-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; min-width: 90px; }
 .linked-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.token-once { display: block; overflow-wrap: anywhere; padding: 8px; border-radius: 6px; background: var(--surface-2, rgba(127,127,127,.12)); user-select: all; }
