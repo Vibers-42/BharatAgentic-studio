@@ -23,7 +23,7 @@ from fastapi.responses import StreamingResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from .. import analytics, audit, budgets, knowledge, usage, versions
+from .. import analytics, audit, budgets, chat_memory, knowledge, usage, versions
 from ..access import project_access, require_conversation, require_graph, require_project
 from ..auth import User, current_user
 from ..config import settings
@@ -286,6 +286,7 @@ def run(req: RunRequest, stream: bool = True, user: User = Depends(current_user)
         local_only = True  # over the limit: a local model may still answer, but never fall back to a paid cloud API
 
     history, previous_citations = _history(conversation["id"]) if conversation else ([], [])
+    history_summary = chat_memory.summary_of(conversation["id"]) if conversation else ""
     if conversation:
         try:
             _save_message(conversation["id"], "user", mask_text(req.question), req.request_id)  # Task 4: masked
@@ -299,7 +300,7 @@ def run(req: RunRequest, stream: bool = True, user: User = Depends(current_user)
              "conversation_id": conversation["id"] if conversation else None}
     events = run_pipeline(graph, req.question, req.language, req.model, user.id, knowledge.scope_of(project_id),
                           local_only, source_map=source_map, history=history, owner=owner,
-                          previous_citations=previous_citations, can_approve=stream)
+                          previous_citations=previous_citations, can_approve=stream, history_summary=history_summary)
 
     def guarded():
         """Re-check access while streaming; store the final answer (or the error) in the conversation."""
@@ -324,6 +325,7 @@ def run(req: RunRequest, stream: bool = True, user: User = Depends(current_user)
                                  int((time.monotonic() - started) * 1000), req.language)
             if conversation and ev["type"] == "result":
                 _save_message(conversation["id"], "assistant", ev.get("answer") or "", req.request_id, "ok", ev)
+                chat_memory.refresh_later(conversation["id"], local_only)  # older messages -> the chat's summary
             elif conversation and ev["type"] == "error":
                 _save_message(conversation["id"], "assistant", f"No answer: {ev.get('message')}", req.request_id, "error")
             yield ev

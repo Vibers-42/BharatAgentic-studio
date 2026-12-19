@@ -373,10 +373,12 @@ def _retrieve(ctx: RunContext, searchable: dict[str, str]) -> tuple[list[Chunk],
 def _with_history(ctx: RunContext) -> str:
     """The question, preceded by a bounded excerpt of the conversation so far (never more than a few messages,
     each cut to 600 characters). Retrieval and citations still come only from the current, authorized sources."""
-    if not ctx.history:
+    if not ctx.history and not ctx.history_summary:
         return ctx.question
     lines = [f"{'User' if role == 'user' else 'Assistant'}: {text[:600]}" for role, text in ctx.history]
-    return "Earlier in this conversation:\n" + "\n".join(lines) + f"\n\nCurrent question: {ctx.question}"
+    memory = f"Summary of the earlier conversation: {ctx.history_summary[:1200]}\n\n" if ctx.history_summary else ""
+    recent = "Earlier in this conversation:\n" + "\n".join(lines) + "\n\n" if lines else ""
+    return memory + recent + f"Current question: {ctx.question}"
 
 
 def run(ctx: RunContext, node: Node, graph: Graph) -> Iterator[dict]:

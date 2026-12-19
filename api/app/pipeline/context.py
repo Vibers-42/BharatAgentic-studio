@@ -18,6 +18,7 @@ class RunContext:
     # set, a source node that is not in it is never searched (the api only puts authorized, ready sources in it).
     source_map: dict | None = None
     history: list = field(default_factory=list)   # earlier [(role, text)] of this conversation, newest last
+    history_summary: str = ""                     # short memory of the messages older than `history`
     owner: dict = field(default_factory=dict)      # org_id, project_id, graph_id, conversation_id for the usage row
     previous_citations: list = field(default_factory=list)  # what the last answer of this conversation cited
     can_approve: bool = False              # a live stream is open, so a risky tool can wait for the user's approval
