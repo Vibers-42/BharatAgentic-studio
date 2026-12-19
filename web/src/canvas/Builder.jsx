@@ -10,6 +10,7 @@ import "@xyflow/react/dist/style.css";
 import { api } from "../api.js";
 import Icon from "../Icon.jsx";
 import VersionsButton from "./Versions.jsx"; // Task 2
+import ShareButton from "./SharePanel.jsx"; // Task 1
 import { runPipeline } from "../sse.js";
 import ConfigPanel from "./ConfigPanel.jsx";
 import DesignDialog, { DesignNotes } from "./DesignDialog.jsx";
@@ -355,6 +356,7 @@ function BuilderInner({ project }) {
           <button className="btn" onClick={save} disabled={!canEdit || (graphId && !dirty)} title={canEdit ? "" : "Only the creator and project managers can save this agent"}><Icon name="save" size={15} /> {graphId ? "Save" : "Save agent"}</button>
           <VersionsButton graphId={graphId} canEdit={canEdit} dirty={dirty}
             onRestored={async (n) => { await load(graphId); say(`Rolled back: v${n} is published again and back on the canvas.`); }} />{/* Task 2 */}
+          <ShareButton graphId={graphId} canEdit={canEdit} dirty={dirty} />{/* Task 1 */}
           <button className="btn primary" onClick={openRun}><Icon name="play" size={14} /> Run</button>
         </div>
       </header>
