@@ -12,8 +12,10 @@ The app cannot send email, so accepting does not prove control of that mailbox: 
 import hashlib
 import secrets
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..access import accessible_project_ids, require_org
 from ..auth import EMAIL, User, current_user, normalize_email
@@ -25,21 +27,21 @@ router = APIRouter()
 
 
 class OrgRequest(BaseModel):
-    name: str
-    description: str = ""
+    name: Annotated[str, Field(max_length=300)]
+    description: Annotated[str, Field(max_length=2000)] = ""
 
 
 class RoleRequest(BaseModel):
-    role: str
+    role: Annotated[str, Field(max_length=40)]
 
 
 class InviteRequest(BaseModel):
-    email: str
-    role: str = "member"
+    email: Annotated[str, Field(max_length=254)]
+    role: Annotated[str, Field(max_length=40)] = "member"
 
 
 class AcceptRequest(BaseModel):
-    token: str
+    token: Annotated[str, Field(max_length=300)]
 
 
 def _hash(token: str) -> str:

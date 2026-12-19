@@ -5,6 +5,10 @@ import { api } from "./api.js";
 import { Modal, useConfirm } from "./App.jsx";
 import Icon from "./Icon.jsx";
 
+// Task 5 (R4): the three roles of the requirements. Admin = workspace owner or admin (every project);
+// Builder = project contributor; End user = project viewer (can ask, cannot change).
+const ROLE_LABEL = { contributor: "Builder", viewer: "End user" };
+
 export default function Projects({ org, isAdmin, projects, project, setProjectId, reloadProjects }) {
   const [creating, setCreating] = useState(false);
   const open = project;
@@ -128,7 +132,7 @@ function ProjectDetail({ id, org, reloadProjects }) {
     <div className="stack">
       <div className="card">
         <div className="card-head">
-          <div><h2>{p.name}</h2><p className="muted small">{p.org_name} · you: {p.can_manage ? "manage" : p.my_project_role}</p></div>
+          <div><h2>{p.name}</h2><p className="muted small">{p.org_name} · you: {p.can_manage ? "Admin" : ROLE_LABEL[p.my_project_role] || p.my_project_role}</p></div>
           {p.local_only && <span className="pill ok push"><Icon name="lock" size={12} /> Local only</span>}
         </div>
         {p.description && <p className="muted">{p.description}</p>}
@@ -158,11 +162,11 @@ function ProjectDetail({ id, org, reloadProjects }) {
           {members.map((m) => (
             <li key={m.user_id} className="member-row">
               <span className="avatar sm">{m.full_name.slice(0, 1)}</span>
-              <span className="grow"><strong>{m.full_name}</strong><span className="muted small block">{m.org_role === "member" ? m.project_role : `${m.org_role} (all projects)`}</span></span>
+              <span className="grow"><strong>{m.full_name}</strong><span className="muted small block">{m.org_role === "member" ? ROLE_LABEL[m.project_role] || m.project_role : "Admin (all projects)"}</span></span>
               {p.can_manage && m.org_role === "member" && (
                 <>
                   <select value={m.project_role} aria-label={`Role of ${m.full_name}`} onChange={(e) => act(() => api(`/projects/${id}/members/${m.user_id}`, { method: "PUT", body: { role: e.target.value } }))}>
-                    <option value="contributor">contributor</option><option value="viewer">viewer</option>
+                    <option value="contributor">Builder</option><option value="viewer">End user</option>
                   </select>
                   <button className="btn ghost sm subtle-danger" onClick={() => ask(`Remove ${m.full_name} from ${p.name}? They lose access at once.`, () => act(() => api(`/projects/${id}/members/${m.user_id}`, { method: "DELETE" })), "Remove")}>Remove</button>
                 </>
@@ -212,7 +216,7 @@ function AddMember({ people, onAdd }) {
   return (
     <form className="row-wrap add-member" onSubmit={(e) => { e.preventDefault(); onAdd(Number(uid), role); }}>
       <select value={uid} onChange={(e) => setUid(e.target.value)} aria-label="Company member">{people.map((m) => <option key={m.user_id} value={m.user_id}>{m.full_name}</option>)}</select>
-      <select value={role} onChange={(e) => setRole(e.target.value)} aria-label="Project role"><option value="viewer">viewer</option><option value="contributor">contributor</option></select>
+      <select value={role} onChange={(e) => setRole(e.target.value)} aria-label="Project role"><option value="viewer">End user</option><option value="contributor">Builder</option></select>
       <button className="btn">Add to project</button>
     </form>
   );

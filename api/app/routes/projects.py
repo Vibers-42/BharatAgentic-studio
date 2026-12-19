@@ -2,10 +2,12 @@
 and usage. Owners and admins of the workspace create and manage projects and assign members (contributor or
 viewer); members see only the projects they are assigned to."""
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from typing import Annotated
 
-from .. import budgets, knowledge
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from .. import audit, budgets, knowledge
 from ..access import accessible_project_ids, require_org, require_project
 from ..auth import User, current_user
 from ..db import get_conn
@@ -15,14 +17,14 @@ router = APIRouter()
 
 class ProjectRequest(BaseModel):
     org_id: int
-    name: str
-    description: str = ""
+    name: Annotated[str, Field(max_length=300)]
+    description: Annotated[str, Field(max_length=2000)] = ""
     local_only: bool = False
 
 
 class ProjectUpdate(BaseModel):
-    name: str | None = None
-    description: str | None = None
+    name: Annotated[str, Field(max_length=300)] | None = None
+    description: Annotated[str, Field(max_length=2000)] | None = None
     local_only: bool | None = None
     archived: bool | None = None
     budget_month_inr: float | None = None         # 0 = no limit
@@ -30,7 +32,7 @@ class ProjectUpdate(BaseModel):
 
 
 class MemberRequest(BaseModel):
-    role: str = "viewer"
+    role: Annotated[str, Field(max_length=40)] = "viewer"
 
 
 def _stats(conn, pid: int) -> dict:
@@ -94,7 +96,7 @@ def get_project(project_id: int, user: User = Depends(current_user)):
 
 @router.patch("/projects/{project_id}")
 def update_project(project_id: int, req: ProjectUpdate, user: User = Depends(current_user)):
-    require_project(user, project_id, "manage")
+    access = require_project(user, project_id, "manage")
     fields, values = [], []
     if req.name is not None:
         if not 1 <= len(req.name.strip()) <= 120:
@@ -115,6 +117,11 @@ def update_project(project_id: int, req: ProjectUpdate, user: User = Depends(cur
     if fields:
         with get_conn() as conn:
             conn.execute(f"UPDATE projects SET {', '.join(fields)}, updated_at = now() WHERE id = %s", (*values, project_id))
+        # Task 5: spend limits and project settings are critical changes
+        limits = {k: getattr(req, k) for k in ("budget_month_inr", "budget_conversation_inr") if getattr(req, k) is not None}
+        changed = [f.split(" =")[0] for f in fields]
+        audit.record("spend_limit.changed" if limits else "project.updated", user.id, access.org_id, project_id,
+                     access.name, {"changed": changed, **limits})
     return get_project(project_id, user)
 
 

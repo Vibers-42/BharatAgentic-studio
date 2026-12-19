@@ -3,10 +3,15 @@ replaces retrieval and Gemini with offline fakes so pipeline tests never need Ol
 
 import copy
 import json
+import os
 import sys
 from pathlib import Path
 
 import pytest
+
+# Task 5: the suites make many requests per account in seconds; the rate-limit tests lower these themselves.
+for _name in ("RATE_ASK_PER_MIN", "RATE_UPLOAD_PER_MIN", "RATE_WRITE_PER_MIN"):
+    os.environ.setdefault(_name, "100000")
 
 ROOT = Path(__file__).resolve().parent.parent
 API_DIR = ROOT / "api"

@@ -4,9 +4,11 @@ are mirrored in agent_sources (so deleting a source unlinks it, and deleting an 
 knowledge). Viewers can open and run agents; contributors create agents and edit their own; owners and admins
 edit all."""
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..access import require_graph, require_project
 from ..auth import User, current_user
@@ -19,8 +21,8 @@ router = APIRouter(prefix="/graphs")
 
 class SaveRequest(BaseModel):
     project_id: int | None = None   # required when creating; an agent never moves to another project
-    name: str
-    description: str = ""
+    name: Annotated[str, Field(max_length=300)]
+    description: Annotated[str, Field(max_length=2000)] = ""
     graph: Graph
 
 

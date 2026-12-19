@@ -3,9 +3,11 @@ delete sources. Viewers and above can read; contributors and above can add; the 
 the workspace owners/admins can change or delete it. Files are only downloadable through this api, after the
 same check (they are not in any public folder)."""
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .. import knowledge
 from ..access import require_project, require_source
@@ -17,7 +19,7 @@ router = APIRouter()
 
 
 class LinkRequest(BaseModel):
-    url: str
+    url: Annotated[str, Field(max_length=2000)]
 
 
 def _read_upload(file: UploadFile) -> tuple[str, bytes]:

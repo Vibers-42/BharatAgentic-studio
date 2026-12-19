@@ -81,7 +81,7 @@ export default function Knowledge({ project, reloadProjects }) {
             <span className="field-hint">{linkKind === "repo" ? "A snapshot of the default branch; re-index to pick up changes." : "One page; links on it are not followed. Private and internal addresses are refused."}</span>
           </form>
         </div>
-      ) : <p className="note"><Icon name="info" size={14} /> You can read and ask about this knowledge. Contributors and managers add sources.</p>}
+      ) : <p className="note"><Icon name="info" size={14} /> You can read and ask about this knowledge. Builders and admins add sources.</p>}
 
       {busy && (
         <div className={`progress${progress > 0 && progress < 1 ? "" : " indeterminate"}`} role="status">

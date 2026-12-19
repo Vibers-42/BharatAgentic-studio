@@ -16,12 +16,14 @@ import json
 import time
 from pathlib import Path
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from .. import analytics, budgets, knowledge, usage, versions
+from .. import analytics, audit, budgets, knowledge, usage, versions
 from ..access import project_access, require_conversation, require_graph, require_project
 from ..auth import User, current_user
 from ..config import settings
@@ -43,14 +45,14 @@ RECHECK_SECONDS = 2.0
 
 
 class RunRequest(BaseModel):
-    question: str
-    language: str | None = None   # "en", "te" or "hi"; None lets the input stage decide
+    question: Annotated[str, Field(max_length=4000)]
+    language: Annotated[str, Field(max_length=10)] | None = None   # "en", "te" or "hi"; None lets the input stage decide
     graph: Graph | None = None    # an unsaved graph (builder test run)
     graph_id: int | None = None   # a saved agent
     project_id: int | None = None  # project chat, or the project of an unsaved graph
     conversation_id: int | None = None  # save the question and answer in this conversation
-    request_id: str | None = None  # client id for this question; a retry with the same id is refused (no duplicates)
-    model: str | None = None      # "gemini", "groq", "local" or "local_small"; None uses the agent node's setting
+    request_id: Annotated[str, Field(max_length=100)] | None = None  # client id for this question; a retry with the same id is refused (no duplicates)
+    model: Annotated[str, Field(max_length=40)] | None = None      # "gemini", "groq", "local" or "local_small"; None uses the agent node's setting
     local_only: bool = False      # privacy: never call a cloud LLM API for this question, not even as fallback
 
 
@@ -72,7 +74,7 @@ def _local_model_step(plan) -> list[dict]:
 
 
 class DesignRequest(BaseModel):
-    description: str
+    description: Annotated[str, Field(max_length=2000)]
     project_id: int
     local_only: bool = False
 
@@ -134,6 +136,8 @@ def decide_approval(approval_id: str, req: Decision, user: User = Depends(curren
     decision = approvals.decide(approval_id, user.id, req.approve)
     if decision is None:
         raise HTTPException(404, "No such pending approval (it may have timed out or been decided already).")
+    audit.record("approval.approved" if req.approve else "approval.denied", user.id, target=f"tool call {approval_id[:8]}",
+                 detail={"decision": decision})  # Task 5
     return {"approval_id": approval_id, "decision": decision}
 
 

@@ -5,9 +5,12 @@ password") and limited per email and address. A new session token is issued at e
 import re
 import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel
+from typing import Annotated
 
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, Field
+
+from .. import audit  # Task 5
 from ..auth import (COOKIE, EMAIL, User, check_password_rules, clear_session_cookie, create_session, current_user,
                     hash_password, login_limiter, normalize_email, revoke_all_sessions, revoke_session,
                     set_session_cookie, user_from_token, verify_password)
@@ -17,21 +20,21 @@ router = APIRouter(prefix="/auth")
 
 
 class RegisterRequest(BaseModel):
-    full_name: str
-    email: str
-    password: str
-    confirm_password: str
+    full_name: Annotated[str, Field(max_length=300)]
+    email: Annotated[str, Field(max_length=254)]
+    password: Annotated[str, Field(max_length=200)]
+    confirm_password: Annotated[str, Field(max_length=200)]
 
 
 class LoginRequest(BaseModel):
-    email: str
-    password: str
+    email: Annotated[str, Field(max_length=254)]
+    password: Annotated[str, Field(max_length=200)]
 
 
 class PasswordRequest(BaseModel):
-    current_password: str
-    new_password: str
-    confirm_password: str
+    current_password: Annotated[str, Field(max_length=200)]
+    new_password: Annotated[str, Field(max_length=200)]
+    confirm_password: Annotated[str, Field(max_length=200)]
 
 
 def slugify(text: str) -> str:
@@ -99,8 +102,11 @@ def login(req: LoginRequest, request: Request, response: Response):
     ok = verify_password(row[1] if row else None, req.password) and row is not None and row[2] == "active"
     if not ok:
         login_limiter.failed(key)
+        audit.record("auth.sign_in_failed", row[0] if row else None, target=email, outcome="failed",  # Task 5
+                     ip=request.client.host if request.client else None)
         raise HTTPException(401, "Wrong email or password.")
     login_limiter.succeeded(key)
+    audit.record("auth.sign_in", row[0], target=email, ip=request.client.host if request.client else None)  # Task 5
     old = user_from_token(request.cookies.get(COOKIE))
     if old:  # signing in again replaces the old session instead of keeping both
         revoke_session(old.session_id)

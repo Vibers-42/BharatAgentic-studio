@@ -41,7 +41,7 @@ export default function Members({ org, session }) {
           <form className="row-wrap" onSubmit={(e) => { e.preventDefault(); act(async () => { showLink(await api(`/orgs/${org.id}/invitations`, { method: "POST", body: { email, role } })); setEmail(""); }); }}>
             <input type="email" placeholder="colleague@company.com" value={email} onChange={(e) => setEmail(e.target.value)} required aria-label="Email to invite" className="grow" />
             <select value={role} onChange={(e) => setRole(e.target.value)} aria-label="Role">
-              <option value="member">member</option>{org.role === "owner" && <option value="admin">admin</option>}
+              <option value="member">Member</option>{org.role === "owner" && <option value="admin">Admin</option>}
             </select>
             <button className="btn primary"><Icon name="plus" size={14} /> Create invitation</button>
           </form>
@@ -70,7 +70,7 @@ export default function Members({ org, session }) {
                   </>
                 ) : org.role === "owner" && m.user_id !== session.user.id ? (
                   <select value={m.role} aria-label={`Role of ${m.full_name}`} onChange={(e) => act(() => api(`/orgs/${org.id}/members/${m.user_id}`, { method: "PATCH", body: { role: e.target.value } }))}>
-                    <option value="owner">owner</option><option value="admin">admin</option><option value="member">member</option>
+                    <option value="owner">Owner (admin)</option><option value="admin">Admin</option><option value="member">Member</option>
                   </select>
                 ) : <span className="pill">{m.role}</span>}
                 {admin && m.user_id !== session.user.id && (org.role === "owner" || m.role === "member") && (

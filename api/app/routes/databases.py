@@ -6,6 +6,8 @@ in the project access to that data."""
 import uuid
 from pathlib import Path
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
@@ -24,12 +26,12 @@ COLUMNS = ["id", "project_id", "name", "engine", "summary", "allow_write", "allo
 
 class PostgresRequest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
-    host: str
+    host: Annotated[str, Field(max_length=300)]
     port: int = 5432
-    dbname: str
-    user: str
-    password: str = ""
-    sslmode: str = "prefer"
+    dbname: Annotated[str, Field(max_length=300)]
+    user: Annotated[str, Field(max_length=300)]
+    password: Annotated[str, Field(max_length=200)] = ""
+    sslmode: Annotated[str, Field(max_length=20)] = "prefer"
 
 
 class UpdateRequest(BaseModel):
@@ -40,7 +42,7 @@ class UpdateRequest(BaseModel):
 
 
 class QueryRequest(BaseModel):
-    sql: str
+    sql: Annotated[str, Field(max_length=5000)]
 
 
 def _json(row: dict, can_manage: bool) -> dict:
