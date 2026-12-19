@@ -57,7 +57,6 @@ The main pieces of the [PRD](docs/final-product/PRD.md) that the prototype does 
 
 - **More databases**: the prototype connects SQLite and Postgres read-only behind a SQL guard; MySQL and MongoDB,
   encrypted stored credentials and approved writes are still to come.
-- **Sign in with GitHub and Google**, and private GitHub repositories as knowledge through the GitHub sign-in.
 - **A fuller model-driven agent**: the prototype's planner (router mode "The model plans the steps") already chooses
   its own searches and tool calls for up to 4 steps; subagents, longer plans and database writes inside a plan are
   still to come.
@@ -139,9 +138,29 @@ If the setup stops on a slow connection, run it again; finished downloads are ke
 | `LOCAL_ONLY` | `true` sends no question or document to a cloud model |
 | `RATE_ASK_PER_MIN`, `RATE_UPLOAD_PER_MIN`, `RATE_WRITE_PER_MIN` | Per-person limits (defaults 20, 10, 60 a minute) |
 | `SESSION_HOURS`, `COOKIE_SECURE`, `INVITATION_DAYS` | Sign-in length, HTTPS-only cookie, invitation validity |
-| `GITHUB_TOKEN` | Optional, for private repositories and higher download limits |
+| `GITHUB_TOKEN` | Optional, a server-wide token for higher GitHub download limits |
+| `PUBLIC_URL`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional, sign in with GitHub / Google (below) |
 
 Never commit `.env`; it is git-ignored.
+
+### Sign in with GitHub and Google (optional)
+
+The sign-in page shows "Continue with GitHub / Google" only for a provider whose two values are set in `.env`.
+
+1. **GitHub:** github.com → Settings → Developer settings → OAuth Apps → New OAuth App. Homepage URL
+   `http://localhost:3000`; callback URL `http://localhost:3000/api/auth/oauth/github/callback`. Copy the client ID,
+   generate a client secret, and put both in `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+2. **Google:** console.cloud.google.com → APIs & Services → Credentials → Create credentials → OAuth client ID →
+   Web application. Authorised redirect URI `http://localhost:3000/api/auth/oauth/google/callback`. Put the values in
+   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (the consent screen can stay in "Testing" with your team as test users).
+3. Restart the api: `docker compose up -d api`.
+
+If the app runs at another address, set `PUBLIC_URL` to it and use that address in both callback URLs.
+
+How it behaves: a new person gets an account and a personal workspace; an existing account is linked only when the
+provider says the email is verified. Signing in asks GitHub only for the profile and email. **Private repositories:**
+in Settings → Connected accounts, "Allow private repositories" asks GitHub for repository access; Knowledge then reads
+the private repositories that person can open (the token is stored encrypted and never shown).
 
 ### Tests and checks
 

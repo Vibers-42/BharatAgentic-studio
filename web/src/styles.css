@@ -868,3 +868,13 @@ html, body { overflow-x: hidden; }
 .agent-steps li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 10px; border-radius: 9px; background: var(--panel-2); border: 1px solid var(--border); min-width: 0; overflow-wrap: anywhere; }
 .agent-steps li > .icon { flex: none; margin-top: 2px; color: var(--accent); }
 .agent-steps .step-thought { display: block; margin-top: 2px; }
+
+/* Sign in with GitHub / Google */
+.oauth-buttons { gap: 8px; margin-bottom: 4px; }
+.oauth-btn { justify-content: center; gap: 8px; }
+.g-mark { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-weight: 700; font-size: 12px; background: #fff; color: #1a73e8; border: 1px solid var(--border); }
+.or-line { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; }
+.or-line::before, .or-line::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
+.linked-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+.linked-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; min-width: 90px; }
+.linked-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }

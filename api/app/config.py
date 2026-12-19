@@ -47,6 +47,14 @@ class Settings:
     max_upload_mb: int = int(os.getenv("MAX_UPLOAD_MB", "20"))
 
     github_token: str = os.getenv("GITHUB_TOKEN", "")
+
+    # Sign in with GitHub / Google (OAuth). Each provider is offered only when both its values are set. PUBLIC_URL
+    # is the address people open the app at; the providers send them back to PUBLIC_URL/api/auth/oauth/<name>/callback.
+    public_url: str = os.getenv("PUBLIC_URL", "http://localhost:3000").rstrip("/")
+    github_client_id: str = os.getenv("GITHUB_CLIENT_ID", "")
+    github_client_secret: str = os.getenv("GITHUB_CLIENT_SECRET", "")
+    google_client_id: str = os.getenv("GOOGLE_CLIENT_ID", "")
+    google_client_secret: str = os.getenv("GOOGLE_CLIENT_SECRET", "")
     usd_to_inr: float = float(os.getenv("USD_TO_INR", "84"))
 
     # Phase 8 accounts. COOKIE_SECURE must be true when the app is served over HTTPS (production); it stays

@@ -67,7 +67,10 @@ def fetch(url: str, max_bytes: int, headers: dict | None = None,
             try:
                 with client.stream("GET", current) as r:
                     if r.is_redirect:
-                        current = urljoin(current, r.headers["location"])
+                        nxt = urljoin(current, r.headers["location"])
+                        if urlparse(nxt).hostname != urlparse(current).hostname:
+                            client.headers.pop("Authorization", None)  # never send a token to another host
+                        current = nxt
                         continue
                     if r.status_code != 200:
                         raise FetchError(f"{current} returned HTTP {r.status_code}.")

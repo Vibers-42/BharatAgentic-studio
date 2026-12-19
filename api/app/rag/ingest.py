@@ -64,11 +64,11 @@ def ingest_url(source_id: str, url: str, scope: str = store.INLINE, source_ref: 
 
 
 def ingest_repo(source_id: str, url: str, scope: str = store.INLINE, source_ref: int | None = None,
-                on_commit=None) -> dict:
+                on_commit=None, token: str | None = None) -> dict:
     """A GitHub repository: every text/code file, chunked per file; the path is part of each chunk so
     "which file does X" questions can match, and citations name and link the file."""
     try:
-        name, files = repo.download(url)
+        name, files = repo.download(url, token)
     except FetchError as exc:
         raise IngestError(str(exc)) from exc
     chunks = [(None, f"File: {f.path}\n{c}", f.path, f.url) for f in files for c in chunker.chunk_text(f.text)]

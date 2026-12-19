@@ -53,17 +53,20 @@ def _wanted(path: str, size: int) -> bool:
     return size <= MAX_FILE_BYTES and (ext in TEXT_EXTENSIONS or name.split(".")[0] in TEXT_NAMES)
 
 
-def download(url: str) -> tuple[str, list[RepoFile]]:
-    """Return ("owner/repo@commit", files)."""
+def download(url: str, token: str | None = None) -> tuple[str, list[RepoFile]]:
+    """Return ("owner/repo@commit", files). token: the person's GitHub token, for a private repository."""
     owner, repo, branch = parse_url(url)
     api = f"https://api.github.com/repos/{owner}/{repo}/zipball" + (f"/{branch}" if branch else "")
     headers = {"Accept": "application/vnd.github+json"}
-    if settings.github_token:
-        headers["Authorization"] = f"Bearer {settings.github_token}"
+    token = token or settings.github_token
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
     try:
         data = fetch(api, MAX_ZIP_BYTES, headers).body
     except FetchError as exc:
-        raise RepoError(f"Could not download {owner}/{repo} (is it public, and the name right?): {exc}") from exc
+        hint = ("Check the name, and that your connected GitHub account can open it" if token else
+                "Is the name right? If it is private, connect GitHub in Settings first")
+        raise RepoError(f"Could not download {owner}/{repo}. {hint}. ({exc})") from exc
 
     files: list[RepoFile] = []
     total = 0
