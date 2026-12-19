@@ -85,7 +85,7 @@ export default {
     partial: "{model} stopped mid-answer; its partial text was discarded.",
   },
   answer: {
-    blocked: "Blocked by guardrails", cited: "Cited from your sources", noSource: "No supporting source found",
+    blocked: "Blocked by guardrails", cited: "Cited from your sources", partial: "Partly answered: the rest is not in your sources", noSource: "No supporting source found",
     notFromSources: "Not from your sources", localOnly: "Local only", fallbackFrom: "Fallback from {from} ({code})",
     tokens: "{inp} in · {out} out", est: " (est.)", page: "p. {page} · ", chunk: "chunk {n}", openSource: "Open source",
     showCitation: "Show citation {n}", removed: "{n} sentence(s) removed: the cited source did not back them",

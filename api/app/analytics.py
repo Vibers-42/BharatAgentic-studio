@@ -9,7 +9,7 @@ from .evals import is_refusal
 from .pii import mask
 
 log = logging.getLogger(__name__)
-OUTCOMES = ["answered", "refused", "blocked", "direct", "error"]
+OUTCOMES = ["answered", "partial", "refused", "blocked", "direct", "error"]
 
 
 def outcome_of(result: dict | None) -> str:
@@ -18,6 +18,8 @@ def outcome_of(result: dict | None) -> str:
         return "error"
     if result.get("blocked"):
         return "blocked"
+    if result.get("partial"):
+        return "partial"  # answered in part: the rest is listed with the unanswered questions
     if is_refusal(result.get("answer") or ""):
         return "refused"
     if result.get("route") == "direct" and not result.get("grounded"):
@@ -59,7 +61,7 @@ def summary(project_id: int, days: int) -> dict:
                              "AND created_at >= {since} GROUP BY 1"))
         unanswered = rows("""SELECT min(q.question), count(*), max(q.created_at), string_agg(DISTINCT g.name, ', ')
                              FROM question_log q LEFT JOIN graphs g ON g.id = q.graph_id
-                             WHERE q.project_id = %s AND q.created_at >= {since} AND q.outcome = 'refused'
+                             WHERE q.project_id = %s AND q.created_at >= {since} AND q.outcome IN ('refused', 'partial')
                              GROUP BY lower(q.question) ORDER BY count(*) DESC, max(q.created_at) DESC LIMIT 25""")
         rules = dict(rows("SELECT coalesce(block_rule, 'other'), count(*) FROM question_log WHERE project_id = %s "
                           "AND created_at >= {since} AND outcome = 'blocked' GROUP BY 1"))
@@ -68,7 +70,7 @@ def summary(project_id: int, days: int) -> dict:
                           ORDER BY created_at DESC LIMIT 10""")
         timing = rows("""SELECT avg(response_ms)::int, percentile_cont(0.5) WITHIN GROUP (ORDER BY response_ms)::int
                          FROM question_log WHERE project_id = %s AND created_at >= {since}
-                         AND outcome IN ('answered', 'refused', 'direct') AND response_ms IS NOT NULL""")[0]
+                         AND outcome IN ('answered', 'partial', 'refused', 'direct') AND response_ms IS NOT NULL""")[0]
         masked = rows("SELECT count(*) FROM question_log WHERE project_id = %s AND created_at >= {since} "
                       "AND cardinality(masked) > 0")[0][0]
     total = sum(outcomes.values())
@@ -76,7 +78,7 @@ def summary(project_id: int, days: int) -> dict:
         "days": days,
         "total": total,
         "outcomes": {k: outcomes.get(k, 0) for k in OUTCOMES},
-        "answered_rate": round((outcomes.get("answered", 0) + outcomes.get("direct", 0)) / total, 3) if total else None,
+        "answered_rate": round((outcomes.get("answered", 0) + outcomes.get("partial", 0) + outcomes.get("direct", 0)) / total, 3) if total else None,
         "per_day": [{"day": d.isoformat(), "total": t, "refused": r, "blocked": b} for d, t, r, b in per_day],
         "languages": languages,
         "channels": channels,

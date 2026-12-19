@@ -3,7 +3,7 @@ Markers that point at no real chunk are removed, and an answer with no valid cit
 
 import re
 
-from .prompt import DONT_KNOW, ROMAN_DONT_KNOW
+from .prompt import DONT_KNOW, MISSING, ROMAN_DONT_KNOW, ROMAN_MISSING
 from .store import Chunk
 
 MARKER = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")  # [2] or [1, 3]
@@ -19,6 +19,24 @@ def normalize_markers(answer: str) -> str:
 def is_dont_know(answer: str) -> bool:
     text = " ".join(answer.split()).lower()
     return any(s.lower().rstrip(".।") in text for s in [*DONT_KNOW.values(), *ROMAN_DONT_KNOW.values()])
+
+
+def split_partial(answer: str) -> tuple[str, bool]:
+    """A partial answer: cited sentences for the parts the sources cover, plus the fixed "the rest is not covered"
+    note (or an "I don't know" sentence some models write instead). Returns (the cited part, True) so the cited
+    part can be checked on its own and the note added back after; anything else is returned unchanged with False.
+    An answer that cites nothing is never partial: it stays a plain "I don't know"."""
+    text = " ".join((answer or "").split())
+    removed = False
+    for sentence in [*MISSING.values(), *ROMAN_MISSING.values(), *DONT_KNOW.values(), *ROMAN_DONT_KNOW.values()]:
+        core = re.escape(sentence.rstrip(".।"))
+        pattern = re.compile(core + r"\s*[.।]?", re.I)
+        if pattern.search(text):
+            text, removed = pattern.sub(" ", text), True
+    text = " ".join(text.split())
+    if removed and MARKER.search(normalize_markers(text)):
+        return text, True
+    return answer, False
 
 
 def check(answer: str, chunks: list[Chunk]) -> dict:
