@@ -107,3 +107,43 @@ def test_an_empty_tool_plan_is_asked_for_once_more(full_graph, monkeypatch):
     monkeypatch.setattr(agent.planner, "parse", lambda text, tools: next(plans))
     rest = list(engine.run_pipeline(Graph.model_validate(full_graph), "status of order ORD-1002", user_id=USER))
     assert any(e["type"] == "tool_result" and e["ok"] for e in rest)
+
+
+# ------------------------------------------------ per-tool approval rule (it can only make a tool stricter)
+
+def graph_with_rule(full_graph, rule):
+    g = copy.deepcopy(full_graph)
+    for n in g["nodes"]:
+        if n["type"] == "tool_mcp":
+            n["config"]["approval"] = rule
+    return Graph.model_validate(g)
+
+
+def test_ask_before_every_use_makes_a_read_wait(full_graph, monkeypatch):
+    monkeypatch.setattr(agent.planner, "parse", lambda text, tools: ([ToolCall("t2", "get_order", {"order_id": "ORD-1002"})], None))
+    events, _, ask = run_until_approval(graph_with_rule(full_graph, "always"))
+    assert ask["tool"].endswith("get_order")
+    assert approvals.decide(ask["approval_id"], USER, True) == "approved"
+    assert any(e["type"] == "tool_result" and e["ok"] for e in events)
+
+
+def test_blocked_tool_is_not_offered_and_cannot_run(full_graph, monkeypatch):
+    from app.tools import runner
+    g = graph_with_rule(full_graph, "never")
+    node = next(n for n in g.nodes if n.type == "tool_mcp")
+    assert runner.describe([node]) == []
+    out = runner.run(ToolCall(node.id, "get_order", {"order_id": "ORD-1002"}), {node.id: node})
+    assert out["ok"] is False and "blocked" in out["error"]
+    monkeypatch.setattr(agent.planner, "parse", lambda text, tools: ([ToolCall("t2", "get_order", {"order_id": "ORD-1002"})], None))
+    rest = list(engine.run_pipeline(g, "status of order ORD-1002", user_id=USER, can_approve=True))
+    assert not any(e["type"] == "tool_result" and e.get("ok") for e in rest)
+
+
+def test_an_unknown_rule_never_loosens_the_default(write_graph, plan_cancel):
+    for n in write_graph.nodes:
+        if n.type == "tool_mcp":
+            n.config["approval"] = "auto"
+    events, seen, ask = run_until_approval(write_graph)
+    assert ask is not None and plan_cancel == []  # the change still waits for a person
+    approvals.decide(ask["approval_id"], USER, False)
+    list(events)

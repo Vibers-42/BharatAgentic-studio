@@ -143,7 +143,8 @@ def _run_call(ctx: RunContext, call, offered: list[dict], chunk_id: int) -> Iter
     label = runner.label(connected[call.node_id], call.tool)
     yield {"type": "tool_call", "stage": "agent", "node_id": call.node_id, "tool": call.tool, "args": call.args}
     spec = next((t for t in offered if t.get("node_id") == call.node_id and t.get("tool") == call.tool), {})
-    if spec.get("read_only") is False:
+    # A change always waits for approval; a block set to "ask before every use" makes reads wait too.
+    if spec.get("read_only") is False or runner.approval_rule(connected[call.node_id]) == "always":
         decision = yield from _ask_approval(ctx, call, label)
         if decision != "approved":
             why = {"denied": "the user denied it", "timeout": "nobody approved it in time",

@@ -200,6 +200,18 @@ export default function ConfigPanel({ node, models, project, sources = [], canEd
         </>
       )}
 
+      {type.startsWith("tool_") && (
+        <Field label={t("config.approval")} hint={t("config.approvalHint")}>
+          <select value={config.approval || "default"} disabled={!canEdit} aria-label={t("config.approval")}
+            onChange={(e) => onConfig(e.target.value === "default"
+              ? (({ approval, ...rest }) => rest)(config) : { ...config, approval: e.target.value })}>
+            <option value="default">{t("config.approvalDefault")}</option>
+            <option value="always">{t("config.approvalAlways")}</option>
+            <option value="never">{t("config.approvalNever")}</option>
+          </select>
+        </Field>
+      )}
+
       {isExtra && (
         <Switch label={t("config.connected")} checked={connected} onChange={onConnect}
           hint={t("config.connectedHint")} />

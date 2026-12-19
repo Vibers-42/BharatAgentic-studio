@@ -259,6 +259,7 @@ export default {
   },
   config: {
     maxSteps: "Steps", maxStepsHint: "The most searches, tool calls and hand-offs before the answer is written.", subagents: "Subagents", subagentsHint: "The model may hand up to 2 parts of a question to subagents (3 steps each). More model calls, same citations.",
+    approval: "Approval", approvalHint: "Changes always wait for a person to approve them. You can make this tool stricter, never looser.", approvalDefault: "Ask only before a change (default)", approvalAlways: "Ask before every use", approvalNever: "Blocked: the agent cannot use it",
     httpBase: "Base address", httpBaseHint: "The agent can only call paths under this public address.", httpName: "Name", httpPost: "Allow POST (with approval)", httpPostHint: "Each POST waits for a person to click Approve.",
     everyCallAsks: "every call needs approval",
     mcpDown: "MCP runner unavailable", writesAsk: "changes data · asks you first", writesOff: "changes data · off",
