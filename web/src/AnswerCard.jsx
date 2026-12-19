@@ -6,11 +6,13 @@ import { useState } from "react";
 import { inr, secs, splitCitations, usd, toolArgs } from "./format.js";
 import { ResultTable } from "./Databases.jsx";
 import Icon from "./Icon.jsx";
+import SpeakButton from "./SpeakButton.jsx";
+import { t } from "./i18n/index.js";
 
 function costText(cost) {
   if (!cost) return null;
-  if (!cost.api_fee) return cost.local_compute_ms == null ? "No API cost" : `No API cost · ${secs(cost.local_compute_ms)} local compute`;
-  if (!cost.priced) return "No published price";
+  if (!cost.api_fee) return cost.local_compute_ms == null ? t("answer.noApiCost") : `${t("answer.noApiCost")} · ${secs(cost.local_compute_ms)}`;
+  if (!cost.priced) return t("answer.noPrice");
   return `${inr(cost.inr)} est. (${usd(cost.usd)})`;
 }
 
@@ -32,7 +34,7 @@ function AnswerText({ text, citations, onCite, active }) {
       {splitCitations(text).map((p, i) =>
         p.text !== undefined ? <span key={i}>{p.text}</span> : known.has(p.cite) ? (
           <button key={i} type="button" className={`cite-chip${active === p.cite ? " on" : ""}`}
-            onClick={() => onCite(p.cite)} aria-label={`Show citation ${p.cite}`}>{p.cite}</button>
+            onClick={() => onCite(p.cite)} aria-label={t("answer.showCitation", { n: p.cite })}>{p.cite}</button>
         ) : <span key={i} className="cite-chip dead">{p.cite}</span>)}
     </p>
   );
@@ -41,18 +43,18 @@ function AnswerText({ text, citations, onCite, active }) {
 export function ToolCalls({ calls }) {
   if (!calls?.length) return null;
   return (
-    <ul className="tool-calls" aria-label="Tool calls">
+    <ul className="tool-calls" aria-label={t("answer.toolCalls")}>
       {calls.map((t, i) => (
         <li key={i} className={t.pending ? "pending" : t.ok ? "ok" : "err"}>
           <Icon name={t.tool === "calculator" ? "calculator" : t.tool?.startsWith("sql_") ? "database" : "mcp"} size={14} />
           <span className="mono">{t.tool?.startsWith("sql_") ? t.tool : `${t.tool}(${toolArgs(t.args)})`}</span>
-          {t.pending ? <span className="muted">running…</span> : t.ok ? (
-            <span className="tool-out mono" title={t.output}>→ {t.tool === "calculator" ? t.output.split(" = ").pop() : "result returned"}</span>
+          {t.pending ? <span className="muted">{t("answer.running")}</span> : t.ok ? (
+            <span className="tool-out mono" title={t.output}>→ {t.tool === "calculator" ? t.output.split(" = ").pop() : t("answer.resultReturned")}</span>
           ) : <span className="tool-out err" title={t.error}>✕ {t.error}</span>}
           {t.ms !== undefined && <span className="muted small">{secs(t.ms)}</span>}
           {t.tool?.startsWith("sql_") && t.args?.sql && (
             <details className="sql-detail" open={!!t.table}>
-              <summary>SQL and rows</summary>
+              <summary>{t("answer.sqlRows")}</summary>
               <pre className="mono sql-code">{t.args.sql}</pre>
               {t.table && <ResultTable {...t.table} />}
             </details>
@@ -63,7 +65,7 @@ export function ToolCalls({ calls }) {
   );
 }
 
-export default function AnswerCard({ streamed, result, busy, toolCalls }) {
+export default function AnswerCard({ streamed, result, busy, toolCalls, language }) {
   const [active, setActive] = useState(null);
   if (!result && !streamed && !busy) return null;
 
@@ -72,7 +74,7 @@ export default function AnswerCard({ streamed, result, busy, toolCalls }) {
       <div className="answer" aria-live="polite" aria-busy="true">
         <ToolCalls calls={toolCalls} />
         {streamed ? <p className="answer-text streaming">{streamed}<span className="caret" /></p> : (
-          <div className="thinking"><span className="dots"><i /><i /><i /></span> Working on it…</div>
+          <div className="thinking"><span className="dots"><i /><i /><i /></span> {t("common.workingOnIt")}</div>
         )}
       </div>
     );
@@ -81,15 +83,16 @@ export default function AnswerCard({ streamed, result, busy, toolCalls }) {
   const used = result.model?.split(":")[0];
   const removed = result.claims?.filter((c) => c.verdict !== "supported") || [];
   let verdict = null;
-  if (result.blocked) verdict = <span className="pill err"><Icon name="guardrails" size={12} /> Blocked by guardrails</span>;
-  else if (result.supported) verdict = <span className="pill ok"><Icon name="check" size={12} /> Cited from your sources</span>;
-  else if (result.grounded) verdict = <span className="pill warn"><Icon name="alert" size={12} /> No supporting source found</span>;
-  else verdict = <span className="pill idle">Not from your sources</span>;
+  if (result.blocked) verdict = <span className="pill err"><Icon name="guardrails" size={12} /> {t("answer.blocked")}</span>;
+  else if (result.supported) verdict = <span className="pill ok"><Icon name="check" size={12} /> {t("answer.cited")}</span>;
+  else if (result.grounded) verdict = <span className="pill warn"><Icon name="alert" size={12} /> {t("answer.noSource")}</span>;
+  else verdict = <span className="pill idle">{t("answer.notFromSources")}</span>;
 
   return (
     <div className="answer" aria-live="polite">
       <ToolCalls calls={result.tool_calls} />
       <AnswerText text={result.answer || ""} citations={result.citations} onCite={(n) => setActive(active === n ? null : n)} active={active} />
+      {!result.blocked && <SpeakButton text={result.answer} language={result.language || language} />}{/* Task 6 */}
 
       {result.citations?.length > 0 && (
         <ol className="citations">
@@ -100,12 +103,12 @@ export default function AnswerCard({ streamed, result, busy, toolCalls }) {
                 <span className="cite-chip static">{c.n}</span>
                 <Icon name={c.file?.endsWith("(tool)") ? "tool" : c.origin ? "url" : "pdf"} size={14} />
                 <span className="citation-file">{c.file}</span>
-                <span className="muted small">{c.page ? `p. ${c.page} · ` : ""}chunk {c.chunk}</span>
+                <span className="muted small">{c.page ? t("answer.page", { page: c.page }) : ""}{t("answer.chunk", { n: c.chunk })}</span>
               </button>
               {active === c.n && (
                 <div className="citation-body">
                   <blockquote>{c.snippet}…</blockquote>
-                  {c.origin && <a href={c.origin} target="_blank" rel="noreferrer" className="small"><Icon name="link" size={12} /> Open source</a>}
+                  {c.origin && <a href={c.origin} target="_blank" rel="noreferrer" className="small"><Icon name="link" size={12} /> {t("answer.openSource")}</a>}
                 </div>
               )}
             </li>
@@ -116,11 +119,11 @@ export default function AnswerCard({ streamed, result, busy, toolCalls }) {
       <div className="answer-meta">
         {verdict}
         {result.model && <span className="pill"><Icon name={result.cost?.api_fee === false ? "cpu" : "cloud"} size={12} /> {result.model}</span>}
-        {result.local_only && <span className="pill ok"><Icon name="lock" size={12} /> Local only</span>}
-        {result.fallback && <span className="pill warn">Fallback from {result.fallback.from} ({result.fallback.code})</span>}
+        {result.local_only && <span className="pill ok"><Icon name="lock" size={12} /> {t("answer.localOnly")}</span>}
+        {result.fallback && <span className="pill warn">{t("answer.fallbackFrom", { from: result.fallback.from, code: result.fallback.code })}</span>}
         {result.usage && (
-          <span className="pill" title="input / output tokens">
-            {result.usage.input_tokens.toLocaleString()} in · {result.usage.output_tokens.toLocaleString()} out{result.usage.estimated ? " (est.)" : ""}
+          <span className="pill" title={t("answer.tokensTitle")}>
+            {t("answer.tokens", { inp: result.usage.input_tokens.toLocaleString(), out: result.usage.output_tokens.toLocaleString() })}{result.usage.estimated ? t("answer.est") : ""}
           </span>
         )}
         {result.cost && <span className="pill">{costText(result.cost)}</span>}
@@ -131,16 +134,16 @@ export default function AnswerCard({ streamed, result, busy, toolCalls }) {
       {result.model_note && <p className="note">{result.model_note}</p>}
       {removed.length > 0 && (
         <details className="note warn">
-          <summary>{removed.length} sentence{removed.length > 1 ? "s" : ""} removed: the cited source did not back {removed.length > 1 ? "them" : "it"}</summary>
+          <summary>{t("answer.removed", { n: removed.length })}</summary>
           <ul>{removed.map((c) => <li key={c.sentence}>“{c.sentence}” — {c.reason}</li>)}</ul>
         </details>
       )}
       {result.warnings?.map((w) => <p key={w} className="note warn"><Icon name="alert" size={13} /> {w}</p>)}
       {result.masked?.length > 0 && (
-        <p className="note"><Icon name="lock" size={13} /> Personal data hidden before the AI saw it: {result.masked.join(", ")}.</p>
+        <p className="note"><Icon name="lock" size={13} /> {t("answer.masked", { kinds: result.masked.join(", ") })}</p>
       )}{/* Task 4 */}
       {result.cost && result.comparison?.length > 0 && (
-        <p className="note muted">{comparisonText(result.comparison, used)} Estimates, not a bill.</p>
+        <p className="note muted">{comparisonText(result.comparison, used)} {t("answer.estimates")}</p>
       )}
     </div>
   );

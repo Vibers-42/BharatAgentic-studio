@@ -2,8 +2,11 @@
 // read cited answers. With ?embed=1 (inside the website widget's iframe) the header is hidden.
 import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon.jsx";
+import LangSwitch from "./LangSwitch.jsx";
+import SpeakButton from "./SpeakButton.jsx";
+import { t, useLang } from "./i18n/index.js";
 
-const LANGS = [["", "Auto"], ["en", "English"], ["te", "తెలుగు"], ["hi", "हिन्दी"]];
+const LANGS = [["", null], ["en", "English"], ["te", "తెలుగు"], ["hi", "हिन्दी"]];
 
 async function call(path, body) {
   const res = await fetch(`/api${path}`, body === undefined ? {} : {
@@ -12,16 +15,17 @@ async function call(path, body) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const d = data?.detail;
-    throw new Error(typeof d === "string" ? d : Array.isArray(d) ? "Please check your question." : `Error ${res.status}`);
+    throw new Error(typeof d === "string" ? d : Array.isArray(d) ? t("share.check") : `Error ${res.status}`);
   }
   return data;
 }
 
-function Answer({ a }) {
+function Answer({ a, language }) {
   const [open, setOpen] = useState(null);
   return (
     <div className="share-answer">
       <p className="answer-text">{a.answer}</p>
+      {!a.blocked && <SpeakButton text={a.answer} language={a.language || language} />}
       {a.citations.length > 0 && (
         <ol className="citations">
           {a.citations.map((c) => (
@@ -30,7 +34,7 @@ function Answer({ a }) {
                 <span className="cite-chip static">{c.n}</span>
                 <Icon name={c.origin ? "url" : "pdf"} size={14} />
                 <span className="citation-file">{c.file}</span>
-                {c.page && <span className="muted small">p. {c.page}</span>}
+                {c.page && <span className="muted small">{t("answer.page", { page: c.page }).replace(" · ", "")}</span>}
               </button>
               {open === c.n && <div className="citation-body"><blockquote>{c.snippet}…</blockquote></div>}
             </li>
@@ -38,16 +42,17 @@ function Answer({ a }) {
         </ol>
       )}
       <div className="answer-meta">
-        {a.blocked ? <span className="pill err"><Icon name="guardrails" size={12} /> Not answered</span>
-          : a.supported ? <span className="pill ok"><Icon name="check" size={12} /> From the documents</span>
-            : a.grounded ? <span className="pill warn"><Icon name="alert" size={12} /> Not found in the documents</span>
-              : <span className="pill idle">General reply</span>}
+        {a.blocked ? <span className="pill err"><Icon name="guardrails" size={12} /> {t("share.notAnswered")}</span>
+          : a.supported ? <span className="pill ok"><Icon name="check" size={12} /> {t("share.fromDocs")}</span>
+            : a.grounded ? <span className="pill warn"><Icon name="alert" size={12} /> {t("share.notFound")}</span>
+              : <span className="pill idle">{t("share.general")}</span>}
       </div>
     </div>
   );
 }
 
 export default function ShareChat({ arg }) {
+  useLang();
   const [slug, query] = (arg || "").split("?");
   const embedded = new URLSearchParams(query || "").get("embed") === "1";
   const [info, setInfo] = useState(undefined);   // undefined loading, null not found
@@ -68,15 +73,15 @@ export default function ShareChat({ arg }) {
     const q = question.trim();
     if (!q || busy) return;
     setBusy(true); setQuestion("");
-    setTurns((t) => [...t, { q }]);
+    setTurns((ts) => [...ts, { q }]);
     let reply;
     try { reply = { a: await call(`/public/share/${encodeURIComponent(slug)}/ask`, { question: q, language: language || null }) }; }
     catch (err) { reply = { error: err.message }; }
-    setTurns((t) => [...t.slice(0, -1), { q, ...reply }]);
+    setTurns((ts) => [...ts.slice(0, -1), { q, ...reply }]);
     setBusy(false);
   };
 
-  if (info === undefined) return <div className="boot"><span className="spinner" /> Loading…</div>;
+  if (info === undefined) return <div className="boot"><span className="spinner" /> {t("common.loading")}</div>;
   if (info === null) {
     return (
       <main className="share-page">
@@ -94,35 +99,35 @@ export default function ShareChat({ arg }) {
             <h1>{info.name}</h1>
             {info.description && <p className="muted small">{info.description}</p>}
           </div>
+          <LangSwitch className="push" />
         </header>
       )}
       <section className="share-thread" aria-live="polite">
         {turns.length === 0 && (
-          <p className="muted share-hello">Ask a question in English, Telugu or Hindi. Answers come from this
-            assistant's documents and show where they came from.</p>
+          <p className="muted share-hello">{t("share.hello")}</p>
         )}
-        {turns.map((t, i) => (
+        {turns.map((turn, i) => (
           <div key={i} className="share-turn">
-            <p className="share-q">{t.q}</p>
-            {t.a ? <Answer a={t.a} />
-              : t.error ? <p className="inline-msg err" role="alert"><Icon name="alert" size={14} /> {t.error}</p>
-                : <div className="thinking"><span className="dots"><i /><i /><i /></span> Working on it…</div>}
+            <p className="share-q">{turn.q}</p>
+            {turn.a ? <Answer a={turn.a} language={language} />
+              : turn.error ? <p className="inline-msg err" role="alert"><Icon name="alert" size={14} /> {turn.error}</p>
+                : <div className="thinking"><span className="dots"><i /><i /><i /></span> {t("common.workingOnIt")}</div>}
           </div>
         ))}
         <div ref={end} />
       </section>
       <form className="composer share-composer" onSubmit={ask}>
-        <select value={language} onChange={(e) => setLanguage(e.target.value)} aria-label="Answer language" className="select-sm">
-          {LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        <select value={language} onChange={(e) => setLanguage(e.target.value)} aria-label={t("chat.answerLanguage")} className="select-sm">
+          {LANGS.map(([v, l]) => <option key={v} value={v}>{l || t("share.auto")}</option>)}
         </select>
         <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={1} maxLength={2000}
-          placeholder="Type your question…" aria-label="Your question"
+          placeholder={t("share.placeholder")} aria-label={t("share.yourQuestion")}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) ask(e); }} />
-        <button className="btn primary icon-btn" disabled={busy || !question.trim()} aria-label="Send">
+        <button className="btn primary icon-btn" disabled={busy || !question.trim()} aria-label={t("share.send")}>
           {busy ? <span className="spinner" /> : <Icon name="send" size={16} />}
         </button>
       </form>
-      <p className="muted small share-foot">Powered by BharatAgent Studio · answers can be wrong; check the cited source.</p>
+      <p className="muted small share-foot">{t("share.foot")}</p>
     </main>
   );
 }

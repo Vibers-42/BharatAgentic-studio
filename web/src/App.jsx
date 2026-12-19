@@ -20,6 +20,9 @@ import Audit from "./Audit.jsx"; // Task 5
 import Settings from "./Settings.jsx";
 import ShareChat from "./ShareChat.jsx"; // Task 1: public share page
 import Status from "./Status.jsx";
+import LangSwitch from "./LangSwitch.jsx"; // Task 6
+import Onboarding, { replayTour } from "./Onboarding.jsx"; // Task 6
+import { t, useLang } from "./i18n/index.js"; // Task 6
 
 function parseHash() {
   const h = window.location.hash.replace(/^#\/?/, "");
@@ -39,6 +42,7 @@ export default function App() {
   const [ended, setEnded] = useState(false);
   const [route, setRoute] = useState(parseHash);
   const [theme, setTheme] = useState(storedTheme);
+  useLang(); // Task 6: re-render every screen when the language changes
 
   const loadMe = useCallback(() => api("/auth/me").then((m) => { setCsrf(m.csrf_token); setSession(m); return m; })
     .catch(() => { setCsrf(""); setSession(null); return null; }), []);
@@ -60,8 +64,8 @@ export default function App() {
   const signedIn = (me) => { setCsrf(me.csrf_token); setSession(me); setEnded(false); };
 
   if (route.page === "share") return <ShareChat arg={route.arg} />; // Task 1: public, no sign-in
-  if (session === undefined) return <div className="boot"><span className="spinner" /> Loading…</div>;
-  const themeButton = <ThemeButton theme={theme} setTheme={setTheme} />;
+  if (session === undefined) return <div className="boot"><span className="spinner" /> {t("common.loading")}</div>;
+  const themeButton = <><LangSwitch /><ThemeButton theme={theme} setTheme={setTheme} /></>;
 
   if (route.page === "invite") return <Invite token={route.arg} session={session} onSignedIn={signedIn} reload={loadMe} themeButton={themeButton} />;
   if (!session) {
@@ -78,7 +82,7 @@ export default function App() {
 function ThemeButton({ theme, setTheme }) {
   return (
     <button className="btn ghost icon-btn sm" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-      aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title="Switch theme">
+      aria-label={t("shell.theme")} title={t("shell.theme")}>
       <Icon name={theme === "dark" ? "sun" : "moon"} size={16} />
     </button>
   );
@@ -154,12 +158,12 @@ function Shell({ session, screen, reload, themeButton, onSignedOut }) {
   }
 
   const ctx = { session, org, isAdmin, project, projects, setProjectId, reloadProjects: loadProjects, reloadMe: reload };
-  const title = SCREENS.find(([k]) => k === screen)?.[1] || "Overview";
+  const title = t(`nav.${SCREENS.some(([k]) => k === screen) ? screen : screen === "status" ? "status" : "overview"}`);
 
   return (
     <div className={`app${drawer ? " drawer-open" : ""}`}>
-      <a className="skip-link" href="#main">Skip to content</a>
-      <aside className="sidebar" aria-label="Main navigation">
+      <a className="skip-link" href="#main">{t("shell.skip")}</a>
+      <aside className="sidebar" aria-label={t("shell.mainNav")}>
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 32 32" width="28" height="28"><defs><linearGradient id="bm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#8b7bff" /><stop offset="1" stopColor="#2fc8a0" /></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#bm)" /><path d="M9 21V11h6.5a3 3 0 0 1 0 6H9m6.5 0H17a3 3 0 0 1 0 6H9" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" transform="translate(0 -1)" /></svg>
@@ -168,31 +172,31 @@ function Shell({ session, screen, reload, themeButton, onSignedOut }) {
         </div>
 
         <label className="field ws-switch">
-          <span className="field-label">Workspace</span>
-          <select value={org?.id || ""} onChange={(e) => switchOrg(e.target.value)} aria-label="Workspace">
-            {active.map((w) => <option key={w.id} value={w.id}>{w.kind === "personal" ? `${w.name} (personal)` : w.name}</option>)}
-            <option value="new">+ Create a company…</option>
+          <span className="field-label">{t("shell.workspace")}</span>
+          <select value={org?.id || ""} onChange={(e) => switchOrg(e.target.value)} aria-label={t("shell.workspace")}>
+            {active.map((w) => <option key={w.id} value={w.id}>{w.kind === "personal" ? t("shell.personal", { name: w.name }) : w.name}</option>)}
+            <option value="new">{t("shell.createCompany")}</option>
           </select>
         </label>
         <label className="field ws-switch">
-          <span className="field-label">Project</span>
-          <select value={project?.id || ""} onChange={(e) => setProjectId(Number(e.target.value))} aria-label="Project"
+          <span className="field-label">{t("shell.project")}</span>
+          <select value={project?.id || ""} onChange={(e) => setProjectId(Number(e.target.value))} aria-label={t("shell.project")}
             disabled={!projects?.length}>
-            {!projects?.length && <option value="">{projects ? "No projects yet" : "Loading…"}</option>}
-            {projects?.map((p) => <option key={p.id} value={p.id}>{p.name}{p.archived ? " (archived)" : ""}</option>)}
+            {!projects?.length && <option value="">{projects ? t("shell.noProjects") : t("common.loading")}</option>}
+            {projects?.map((p) => <option key={p.id} value={p.id}>{p.name}{p.archived ? t("shell.archived") : ""}</option>)}
           </select>
         </label>
 
         <nav>
-          {visible.map(([key, label, icon]) => (
+          {visible.map(([key, , icon]) => (
             <a key={key} href={`#/app/${key}`} className={`nav-item${screen === key ? " on" : ""}`}
               aria-current={screen === key ? "page" : undefined} onClick={() => setDrawer(false)}>
-              <Icon name={icon} size={18} /> <span>{label}</span>
+              <Icon name={icon} size={18} /> <span>{t(`nav.${key}`)}</span>
             </a>
           ))}
         </nav>
         {pending.length > 0 && (
-          <p className="note small side-note"><Icon name="clock" size={13} /> Waiting for confirmation: {pending.map((w) => w.name).join(", ")}</p>
+          <p className="note small side-note"><Icon name="clock" size={13} /> {t("shell.waiting", { names: pending.map((w) => w.name).join(", ") })}</p>
         )}
         <div className="sidebar-foot">
           <div className="user-chip">
@@ -200,19 +204,21 @@ function Shell({ session, screen, reload, themeButton, onSignedOut }) {
             <span className="user-text"><strong>{session.user.full_name}</strong><span className="muted small">{session.user.email}</span></span>
           </div>
           <div className="foot-row">
-            <a href="#/app/status" className="health"><Icon name="status" size={13} /> System status</a>
+            <a href="#/app/status" className="health"><Icon name="status" size={13} /> {t("nav.status")}</a>
             {themeButton}
-            <button className="btn ghost icon-btn sm" onClick={signOut} aria-label="Sign out" title="Sign out"><Icon name="x" size={16} /></button>
+            <button className="btn ghost icon-btn sm" onClick={signOut} aria-label={t("common.signOut")} title={t("common.signOut")}><Icon name="x" size={16} /></button>
           </div>
         </div>
       </aside>
-      <button className="scrim" aria-label="Close menu" onClick={() => setDrawer(false)} tabIndex={drawer ? 0 : -1} />
+      <button className="scrim" aria-label={t("shell.closeMenu")} onClick={() => setDrawer(false)} tabIndex={drawer ? 0 : -1} />
 
       <div className="main-col">
         <header className="topbar">
-          <button className="btn ghost icon-btn" onClick={() => setDrawer(true)} aria-label="Open menu"><Icon name="menu" size={18} /></button>
+          <button className="btn ghost icon-btn" onClick={() => setDrawer(true)} aria-label={t("shell.openMenu")}><Icon name="menu" size={18} /></button>
           <strong>{title}</strong>
           <span className="topbar-user muted small">{org?.name}</span>
+          <span className="topbar-tools"><LangSwitch />
+            <button className="btn ghost icon-btn sm" onClick={replayTour} aria-label={t("shell.help")} title={t("shell.help")}>?</button></span>
         </header>
         <main id="main" className={`main screen-${screen}`}>
           {screen === "overview" && <Overview {...ctx} />}
@@ -234,6 +240,7 @@ function Shell({ session, screen, reload, themeButton, onSignedOut }) {
           {screen === "status" && <Status />}
         </main>
       </div>
+      <Onboarding />{/* Task 6: first-run tour */}
       {creating && <CreateCompany onClose={() => setCreating(false)} onCreated={async (o) => {
         setCreating(false); await reload(); setProjects(null); setOrgId(o.id); go("app/overview");
       }} />}
@@ -246,9 +253,9 @@ function Gate({ project, children }) {
     return (
       <div className="page-pad"><div className="empty">
         <Icon name="folder" size={26} />
-        <h3>Choose or create a project first</h3>
-        <p className="muted">Knowledge, agents and chats belong to a project.</p>
-        <a className="btn primary" href="#/app/projects">Open projects</a>
+        <h3>{t("shell.gateTitle")}</h3>
+        <p className="muted">{t("shell.gateText")}</p>
+        <a className="btn primary" href="#/app/projects">{t("shell.openProjects")}</a>
       </div></div>
     );
   }
@@ -264,7 +271,7 @@ export function Modal({ title, children, onClose }) {
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal card" role="dialog" aria-modal="true" aria-label={title}>
-        <div className="card-head"><h3>{title}</h3><button className="btn ghost icon-btn sm push" onClick={onClose} aria-label="Close"><Icon name="x" size={16} /></button></div>
+        <div className="card-head"><h3>{title}</h3><button className="btn ghost icon-btn sm push" onClick={onClose} aria-label={t("common.close")}><Icon name="x" size={16} /></button></div>
         {children}
       </div>
     </div>
@@ -283,15 +290,15 @@ function CreateCompany({ onClose, onCreated }) {
     catch (err) { setError(err.message); setBusy(false); }
   }
   return (
-    <Modal title="Create a company" onClose={onClose}>
+    <Modal title={t("shell.newCompany")} onClose={onClose}>
       <form className="stack form" onSubmit={submit}>
-        <label className="field"><span className="field-label">Company name</span>
+        <label className="field"><span className="field-label">{t("shell.companyName")}</span>
           <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} autoFocus /></label>
-        <label className="field"><span className="field-label">Description (optional)</span>
+        <label className="field"><span className="field-label">{t("shell.companyDesc")}</span>
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={1000} /></label>
         {error && <p className="inline-msg err" role="alert"><Icon name="alert" size={14} /> {error}</p>}
-        <p className="muted small">You become its owner. You can invite colleagues from Members.</p>
-        <button className="btn primary" disabled={busy || !name.trim()}>{busy ? <span className="spinner" /> : null} Create company</button>
+        <p className="muted small">{t("shell.companyHint")}</p>
+        <button className="btn primary" disabled={busy || !name.trim()}>{busy ? <span className="spinner" /> : null} {t("shell.createButton")}</button>
       </form>
     </Modal>
   );
@@ -299,12 +306,12 @@ function CreateCompany({ onClose, onCreated }) {
 
 export function useConfirm() {
   const [state, setState] = useState(null);
-  const ask = useCallback((message, action, label = "Delete") => setState({ message, action, label }), []);
+  const ask = useCallback((message, action, label = t("common.delete")) => setState({ message, action, label }), []);
   const dialog = useMemo(() => state && (
-    <Modal title="Please confirm" onClose={() => setState(null)}>
+    <Modal title={t("common.confirm")} onClose={() => setState(null)}>
       <p>{state.message}</p>
       <div className="row-end">
-        <button className="btn ghost" onClick={() => setState(null)}>Cancel</button>
+        <button className="btn ghost" onClick={() => setState(null)}>{t("common.cancel")}</button>
         <button className="btn danger" onClick={async () => { const a = state.action; setState(null); await a(); }}>{state.label}</button>
       </div>
     </Modal>
