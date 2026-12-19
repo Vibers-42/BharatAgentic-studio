@@ -1,6 +1,9 @@
 // తెలుగు (Telugu). Drafted with a model; a Telugu speaker in the team should review the wording.
 // Product names (BharatAgent, Groq, Gemini, Qwen, GitHub, PDF) stay in English letters.
+import screens from "./te-screens.js";
+
 export default {
+  ...screens,
   common: {
     loading: "లోడ్ అవుతోంది…", save: "సేవ్ చేయండి", cancel: "రద్దు చేయండి", close: "మూసివేయండి", delete: "తొలగించండి",
     confirm: "దయచేసి నిర్ధారించండి", refresh: "రిఫ్రెష్", language: "భాష", signIn: "సైన్ ఇన్", signOut: "సైన్ అవుట్",

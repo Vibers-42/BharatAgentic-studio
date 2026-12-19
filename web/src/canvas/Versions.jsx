@@ -6,29 +6,31 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Modal } from "../App.jsx";
 import Icon from "../Icon.jsx";
+import { locale, t, useLang } from "../i18n/index.js";
 
-const when = (iso) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+const when = (iso) => new Date(iso).toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" });
 const show = (v) => (v === undefined || v === null ? "—" : typeof v === "string" ? v : JSON.stringify(v));
 
 function Diff({ d }) {
-  if (d.same) return <p className="muted small">No differences: v{d.from} and v{d.to} are the same agent.</p>;
+  if (d.same) return <p className="muted small">{t("versions.same", { a: d.from, b: d.to })}</p>;
   return (
     <div className="version-diff">
-      <strong className="small">Changes from v{d.from} to v{d.to}</strong>
+      <strong className="small">{t("versions.changes", { a: d.from, b: d.to })}</strong>
       <ul>
-        {d.nodes.added.map((n) => <li key={`a${n.id}`} className="diff-add">+ Added block {n.id} ({n.type})</li>)}
-        {d.nodes.removed.map((n) => <li key={`r${n.id}`} className="diff-del">− Removed block {n.id} ({n.type})</li>)}
+        {d.nodes.added.map((n) => <li key={`a${n.id}`} className="diff-add">+ {t("versions.added", { id: n.id, type: n.type })}</li>)}
+        {d.nodes.removed.map((n) => <li key={`r${n.id}`} className="diff-del">− {t("versions.removed", { id: n.id, type: n.type })}</li>)}
         {d.nodes.changed.map((n) => n.changes.map((c) => (
           <li key={`c${n.id}${c.key}`} className="diff-mod">~ {n.id} ({n.type}) · {c.key}: {show(c.old)} → {show(c.new)}</li>
         )))}
-        {d.edges.added.map((e) => <li key={`ea${e.from}${e.to}`} className="diff-add">+ Connected {e.from} → {e.to}</li>)}
-        {d.edges.removed.map((e) => <li key={`er${e.from}${e.to}`} className="diff-del">− Disconnected {e.from} → {e.to}</li>)}
+        {d.edges.added.map((e) => <li key={`ea${e.from}${e.to}`} className="diff-add">+ {t("versions.connected", { a: e.from, b: e.to })}</li>)}
+        {d.edges.removed.map((e) => <li key={`er${e.from}${e.to}`} className="diff-del">− {t("versions.disconnected", { a: e.from, b: e.to })}</li>)}
       </ul>
     </div>
   );
 }
 
 function VersionsPanel({ graphId, canEdit, dirty, history, reload, onRestored, onClose }) {
+  useLang(); // re-render when the language changes
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -44,8 +46,7 @@ function VersionsPanel({ graphId, canEdit, dirty, history, reload, onRestored, o
     await reload();
   });
   const rollback = (v) => {
-    if (!window.confirm(`Roll back to v${v.number}? It becomes the published version for new chats and share links, `
-      + "and the canvas is replaced by it. Unsaved changes on the canvas are lost. Newer versions stay in the history.")) return;
+    if (!window.confirm(t("versions.rollbackAsk", { n: v.number }))) return;
     run(async () => {
       await api(`/versions/${v.id}/rollback`, { method: "POST" });
       setCompare(null);
@@ -63,25 +64,24 @@ function VersionsPanel({ graphId, canEdit, dirty, history, reload, onRestored, o
   });
 
   return (
-    <Modal title="Versions" onClose={onClose}>
+    <Modal title={t("versions.title")} onClose={onClose}>
       <div className="versions-panel">
-        <p className="muted small">Chat and share links use the <strong>published</strong> version. Edit and run the canvas freely;
-          users see your changes only after you publish.</p>
+        <p className="muted small">{t("versions.intro")}</p>
 
         {canEdit && (
           <div className="versions-publish">
             <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} disabled={busy || dirty}
-              placeholder="What changed? e.g. Added the calculator" aria-label="Version note" />
+              placeholder={t("versions.notePlaceholder")} aria-label={t("versions.note")} />
             <button className="btn primary" onClick={publish} disabled={busy || dirty}
-              title={dirty ? "Save the agent first: only saved agents are published" : "Publish the saved agent as a new version"}>
-              {busy ? <span className="spinner" /> : <Icon name="check" size={14} />} Publish
+              title={dirty ? t("versions.saveFirstHint") : t("versions.publishHint")}>
+              {busy ? <span className="spinner" /> : <Icon name="check" size={14} />} {t("versions.publish")}
             </button>
           </div>
         )}
-        {canEdit && dirty && <p className="note warn"><Icon name="alert" size={13} /> Save your changes first; only the saved agent is published.</p>}
+        {canEdit && dirty && <p className="note warn"><Icon name="alert" size={13} /> {t("versions.saveFirst")}</p>}
 
         {history.versions.length === 0 ? (
-          <p className="muted">Not published yet. Chat and share links use the saved agent until you publish it.</p>
+          <p className="muted">{t("versions.none")}</p>
         ) : (
           <ol className="versions-list">
             {history.versions.map((v) => (
@@ -89,18 +89,18 @@ function VersionsPanel({ graphId, canEdit, dirty, history, reload, onRestored, o
                 <div className="versions-row">
                   <span className="version-num">v{v.number}</span>
                   <div className="versions-info">
-                    <span>{v.note || <span className="muted">No note</span>}</span>
-                    <span className="muted small">{v.created_by_name || "someone"} · {when(v.created_at)}</span>
+                    <span>{v.note || <span className="muted">{t("versions.noNote")}</span>}</span>
+                    <span className="muted small">{v.created_by_name || t("versions.someone")} · {when(v.created_at)}</span>
                   </div>
-                  {v.published && <span className="pill ok"><Icon name="check" size={12} /> Published</span>}
+                  {v.published && <span className="pill ok"><Icon name="check" size={12} /> {t("versions.published")}</span>}
                   <div className="versions-actions">
-                    <button className="btn sm ghost" onClick={() => compareWith(v)} disabled={busy}>Compare</button>
+                    <button className="btn sm ghost" onClick={() => compareWith(v)} disabled={busy}>{t("versions.compare")}</button>
                     {canEdit && !v.published && (
-                      <button className="btn sm" onClick={() => rollback(v)} disabled={busy}><Icon name="refresh" size={13} /> Roll back</button>
+                      <button className="btn sm" onClick={() => rollback(v)} disabled={busy}><Icon name="refresh" size={13} /> {t("versions.rollback")}</button>
                     )}
                   </div>
                 </div>
-                {compare?.id === v.id && (compare.diff ? <Diff d={compare.diff} /> : <p className="muted small">Nothing to compare with yet.</p>)}
+                {compare?.id === v.id && (compare.diff ? <Diff d={compare.diff} /> : <p className="muted small">{t("versions.nothing")}</p>)}
               </li>
             ))}
           </ol>
@@ -113,6 +113,7 @@ function VersionsPanel({ graphId, canEdit, dirty, history, reload, onRestored, o
 
 // The toolbar button: shows the published version ("v3") and opens the panel. One line in the builder.
 export default function VersionsButton({ graphId, canEdit, dirty, onRestored }) {
+  useLang(); // re-render when the language changes
   const [open, setOpen] = useState(false);
   const [history, setHistory] = useState({ published_version_id: null, versions: [] });
   const reload = useCallback(async () => {
@@ -124,8 +125,8 @@ export default function VersionsButton({ graphId, canEdit, dirty, onRestored }) 
   return (
     <>
       <button className="btn ghost" onClick={() => { reload(); setOpen(true); }} disabled={!graphId}
-        title={graphId ? "Publish this agent and see its version history" : "Save the agent first"}>
-        <Icon name="clock" size={15} /> <span className="hide-sm">{published ? `v${published.number}` : "Publish"}</span>
+        title={graphId ? t("versions.btnHint") : t("versions.saveAgentFirst")}>
+        <Icon name="clock" size={15} /> <span className="hide-sm">{published ? `v${published.number}` : t("versions.publish")}</span>
       </button>
       {open && <VersionsPanel graphId={graphId} canEdit={canEdit} dirty={dirty} history={history} reload={reload}
         onRestored={onRestored} onClose={() => setOpen(false)} />}

@@ -6,22 +6,23 @@ import { api } from "./api.js";
 import { useConfirm } from "./App.jsx";
 import { timeAgo } from "./format.js";
 import Icon from "./Icon.jsx";
+import { t, useLang } from "./i18n/index.js";
 
 const EMPTY_PG = { name: "", host: "host.docker.internal", port: 5432, dbname: "", user: "", password: "", sslmode: "prefer" };
 
 export function ResultTable({ columns = [], rows = [], truncated, changed }) {
-  if (changed != null) return <p className="inline-msg ok"><Icon name="check" size={14} /> {changed} row(s) changed.</p>;
+  if (changed != null) return <p className="inline-msg ok"><Icon name="check" size={14} /> {t("db.changed", { n: changed })}</p>;
   if (!columns.length) return null;
   return (
     <div className="result-table-wrap">
       <table className="result-table">
         <thead><tr>{columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
         <tbody>
-          {rows.length === 0 && <tr><td colSpan={columns.length} className="muted">No rows</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={columns.length} className="muted">{t("db.noRows")}</td></tr>}
           {rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j}>{v == null ? <span className="muted">null</span> : String(v)}</td>)}</tr>)}
         </tbody>
       </table>
-      {truncated && <p className="muted small">More rows exist; only the first ones are shown.</p>}
+      {truncated && <p className="muted small">{t("db.truncated")}</p>}
     </div>
   );
 }
@@ -31,21 +32,21 @@ function PostgresForm({ busy, onSubmit, onCancel }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
     <form className="card stack" onSubmit={(e) => { e.preventDefault(); onSubmit({ ...f, port: Number(f.port) || 5432 }); }}>
-      <strong>Connect PostgreSQL</strong>
+      <strong>{t("db.connectPg")}</strong>
       <div className="form-grid">
-        <label className="field"><span className="field-label">Name</span><input value={f.name} onChange={set("name")} placeholder="Orders database" required /></label>
-        <label className="field"><span className="field-label">Host</span><input value={f.host} onChange={set("host")} required /></label>
-        <label className="field"><span className="field-label">Port</span><input value={f.port} onChange={set("port")} inputMode="numeric" /></label>
-        <label className="field"><span className="field-label">Database</span><input value={f.dbname} onChange={set("dbname")} required /></label>
-        <label className="field"><span className="field-label">User</span><input value={f.user} onChange={set("user")} autoComplete="off" required /></label>
-        <label className="field"><span className="field-label">Password</span><input type="password" value={f.password} onChange={set("password")} autoComplete="new-password" /></label>
-        <label className="field"><span className="field-label">SSL</span>
+        <label className="field"><span className="field-label">{t("projects.name")}</span><input value={f.name} onChange={set("name")} placeholder={t("db.namePlaceholder")} required /></label>
+        <label className="field"><span className="field-label">{t("db.host")}</span><input value={f.host} onChange={set("host")} required /></label>
+        <label className="field"><span className="field-label">{t("db.port")}</span><input value={f.port} onChange={set("port")} inputMode="numeric" /></label>
+        <label className="field"><span className="field-label">{t("db.database")}</span><input value={f.dbname} onChange={set("dbname")} required /></label>
+        <label className="field"><span className="field-label">{t("usage.user")}</span><input value={f.user} onChange={set("user")} autoComplete="off" required /></label>
+        <label className="field"><span className="field-label">{t("db.password")}</span><input type="password" value={f.password} onChange={set("password")} autoComplete="new-password" /></label>
+        <label className="field"><span className="field-label">{t("db.ssl")}</span>
           <select value={f.sslmode} onChange={set("sslmode")}>{["prefer", "require", "disable", "verify-full"].map((m) => <option key={m}>{m}</option>)}</select></label>
       </div>
-      <span className="field-hint">The connection is tested before it is saved. The password is stored encrypted and never shown again. Use a database user with read-only rights where you can. A database on this computer is reached as host.docker.internal.</span>
+      <span className="field-hint">{t("db.pgHint")}</span>
       <div className="row-wrap">
-        <button className="btn" disabled={busy}>Test and save</button>
-        <button type="button" className="btn ghost" onClick={onCancel}>Cancel</button>
+        <button className="btn" disabled={busy}>{t("db.testSave")}</button>
+        <button type="button" className="btn ghost" onClick={onCancel}>{t("common.cancel")}</button>
       </div>
     </form>
   );
@@ -56,7 +57,7 @@ function Connection({ db, project, busy, run, ask }) {
   const [sql, setSql] = useState(() => (db.tables[0] ? `SELECT * FROM ${db.tables[0].name} LIMIT 10` : ""));
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
-  const allowed = db.allowed_tables?.length ? db.allowed_tables : db.tables.map((t) => t.name);
+  const allowed = db.allowed_tables?.length ? db.allowed_tables : db.tables.map((x) => x.name);
   const manage = db.can_manage;
 
   async function tryQuery(e) {
@@ -64,11 +65,11 @@ function Connection({ db, project, busy, run, ask }) {
     try { setResult(await api(`/databases/${db.id}/query`, { method: "POST", body: { sql } })); }
     catch (err) { setError(err.message); }
   }
-  const patch = (body, text) => run(text, () => api(`/databases/${db.id}`, { method: "PATCH", body }), () => text.replace("Saving", "Saved"));
+  const patch = (body, text) => run(text, () => api(`/databases/${db.id}`, { method: "PATCH", body }), () => t("db.saved", { name: db.name }));
   const toggleTable = (name, on) => {
-    const next = on ? [...allowed, name] : allowed.filter((t) => t !== name);
+    const next = on ? [...allowed, name] : allowed.filter((x) => x !== name);
     if (!next.length) return;
-    patch({ allowed_tables: next.length === db.tables.length ? [] : next }, `Saving tables for ${db.name}`);
+    patch({ allowed_tables: next.length === db.tables.length ? [] : next }, t("db.savingTables", { name: db.name }));
   };
 
   return (
@@ -76,20 +77,20 @@ function Connection({ db, project, busy, run, ask }) {
       <button className="source-row-head" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="chip-icon kind-db"><Icon name="database" size={15} /></span>
         <span className="grow"><strong>{db.name}</strong>
-          <span className="muted small block">{db.summary} · {db.tables.length} table{db.tables.length === 1 ? "" : "s"} · {timeAgo(db.created_at)}</span></span>
-        <span className={`pill ${db.allow_write ? "warn" : "ok"}`}>{db.allow_write ? "writes need approval" : "read-only"}</span>
-        {db.last_error && <span className="pill err">error</span>}
+          <span className="muted small block">{db.summary} · {t("db.nTables", { n: db.tables.length })} · {timeAgo(db.created_at)}</span></span>
+        <span className={`pill ${db.allow_write ? "warn" : "ok"}`}>{db.allow_write ? t("db.writesApproval") : t("db.readOnly")}</span>
+        {db.last_error && <span className="pill err">{t("db.error")}</span>}
       </button>
       {open && (
         <div className="source-detail stack">
           {db.last_error && <p className="inline-msg err"><Icon name="alert" size={14} /> {db.last_error}</p>}
           <div>
-            <span className="field-label">Tables agents may use</span>
+            <span className="field-label">{t("db.tablesAllowed")}</span>
             <div className="table-chips">
-              {db.tables.map((t) => (
-                <label key={t.name} className="check-row" title={t.columns.join(", ")}>
-                  <input type="checkbox" checked={allowed.includes(t.name)} disabled={!manage || !!busy} onChange={(e) => toggleTable(t.name, e.target.checked)} />
-                  <span className="mono">{t.name}</span> <span className="muted small">({t.columns.length} columns)</span>
+              {db.tables.map((tb) => (
+                <label key={tb.name} className="check-row" title={tb.columns.join(", ")}>
+                  <input type="checkbox" checked={allowed.includes(tb.name)} disabled={!manage || !!busy} onChange={(e) => toggleTable(tb.name, e.target.checked)} />
+                  <span className="mono">{tb.name}</span> <span className="muted small">{t("db.nColumns", { n: tb.columns.length })}</span>
                 </label>
               ))}
             </div>
@@ -98,11 +99,11 @@ function Connection({ db, project, busy, run, ask }) {
             <div className="row-wrap">
               <label className="check-row">
                 <input type="checkbox" checked={db.allow_write} disabled={!!busy}
-                  onChange={(e) => patch({ allow_write: e.target.checked }, `Saving write access for ${db.name}`)} />
-                Allow agents to change rows (INSERT, UPDATE, DELETE). Every change waits for a person to approve it.
+                  onChange={(e) => patch({ allow_write: e.target.checked }, t("db.savingWrite", { name: db.name }))} />
+                {t("db.allowWrite")}
               </label>
-              <label className="check-row">Rows per answer
-                <select value={db.row_limit} disabled={!!busy} onChange={(e) => patch({ row_limit: Number(e.target.value) }, `Saving row limit for ${db.name}`)}>
+              <label className="check-row">{t("db.rowsPer")}
+                <select value={db.row_limit} disabled={!!busy} onChange={(e) => patch({ row_limit: Number(e.target.value) }, t("db.savingRows", { name: db.name }))}>
                   {[10, 25, 50, 100, 200].map((n) => <option key={n}>{n}</option>)}
                 </select>
               </label>
@@ -110,20 +111,20 @@ function Connection({ db, project, busy, run, ask }) {
           )}
           {project.can_contribute && (
             <form className="stack" onSubmit={tryQuery}>
-              <span className="field-label">Try a read-only query</span>
-              <textarea className="mono" rows={2} value={sql} onChange={(e) => setSql(e.target.value)} aria-label="SQL query" />
-              <div className="row-wrap"><button className="btn sm" disabled={!sql.trim()}><Icon name="play" size={13} /> Run</button>
-                {result && <span className="muted small">{result.rows.length} row(s) in {result.ms} ms</span>}</div>
+              <span className="field-label">{t("db.tryQuery")}</span>
+              <textarea className="mono" rows={2} value={sql} onChange={(e) => setSql(e.target.value)} aria-label={t("db.sqlQuery")} />
+              <div className="row-wrap"><button className="btn sm" disabled={!sql.trim()}><Icon name="play" size={13} /> {t("db.run")}</button>
+                {result && <span className="muted small">{t("db.rowsIn", { n: result.rows.length, ms: result.ms })}</span>}</div>
               {error && <p className="inline-msg err" role="alert"><Icon name="alert" size={14} /> {error}</p>}
               {result && <ResultTable {...result} />}
             </form>
           )}
           <div className="row-wrap">
-            <button className="btn sm" disabled={!!busy} onClick={() => run(`Testing ${db.name}`, () => api(`/databases/${db.id}/test`, { method: "POST" }),
-              (r) => (r.ok ? `${db.name} works: ${r.connection.tables.length} tables.` : `${db.name}: ${r.error}`))}><Icon name="refresh" size={13} /> Test and refresh tables</button>
+            <button className="btn sm" disabled={!!busy} onClick={() => run(t("db.testing", { name: db.name }), () => api(`/databases/${db.id}/test`, { method: "POST" }),
+              (r) => (r.ok ? t("db.works", { name: db.name, n: r.connection.tables.length }) : `${db.name}: ${r.error}`))}><Icon name="refresh" size={13} /> {t("db.testRefresh")}</button>
             {manage && (
-              <button className="btn ghost sm subtle-danger" onClick={() => ask(`Remove the database "${db.name}"? Agents that use it stop working until another database is picked.${db.engine === "sqlite" ? " The uploaded file is deleted." : " The database itself is not touched."}`,
-                () => run(`Removing ${db.name}`, () => api(`/databases/${db.id}`, { method: "DELETE" }), () => `Removed ${db.name}.`))}><Icon name="trash" size={13} /> Remove</button>
+              <button className="btn ghost sm subtle-danger" onClick={() => ask(`${t("db.removeAsk", { name: db.name })} ${db.engine === "sqlite" ? t("db.fileDeleted") : t("db.notTouched")}`,
+                () => run(t("db.removing", { name: db.name }), () => api(`/databases/${db.id}`, { method: "DELETE" }), () => t("db.removed", { name: db.name })))}><Icon name="trash" size={13} /> {t("members.remove")}</button>
             )}
           </div>
         </div>
@@ -133,6 +134,7 @@ function Connection({ db, project, busy, run, ask }) {
 }
 
 export default function Databases({ project }) {
+  useLang(); // re-render when the language changes
   const [dbs, setDbs] = useState(null);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState(null);
@@ -152,32 +154,32 @@ export default function Databases({ project }) {
     const form = new FormData();
     form.append("name", file.name.replace(/\.(sqlite3?|db)$/i, ""));
     form.append("file", file);
-    run(`Uploading ${file.name}`, () => api(`/projects/${project.id}/databases/sqlite`, { method: "POST", form }), (r) => `${r.name} is connected: ${r.tables.length} tables.`);
+    run(t("db.uploading", { name: file.name }), () => api(`/projects/${project.id}/databases/sqlite`, { method: "POST", form }), (r) => t("db.connected", { name: r.name, n: r.tables.length }));
   };
 
   return (
     <section className="stack db-section">
       <header className="section-head">
-        <div><h2><Icon name="database" size={18} /> Databases</h2>
-          <p className="muted">Live records agents can query with SQL, next to your documents. Read-only unless you allow changes; every change needs approval.</p></div>
+        <div><h2><Icon name="database" size={18} /> {t("db.title")}</h2>
+          <p className="muted">{t("db.intro")}</p></div>
         {project.can_manage && (
           <div className="row-wrap">
-            <button className="btn sm" disabled={!!busy} onClick={() => run("Adding the demo clinic database", () => api(`/projects/${project.id}/databases/demo`, { method: "POST" }), (r) => `${r.name} is connected: ${r.tables.map((t) => t.name).join(", ")}.`)}>
-              <Icon name="sparkle" size={13} /> Add demo clinic database</button>
-            <label className={`btn sm${busy ? " disabled" : ""}`}><Icon name="upload" size={13} /> Upload SQLite
+            <button className="btn sm" disabled={!!busy} onClick={() => run(t("db.addingDemo"), () => api(`/projects/${project.id}/databases/demo`, { method: "POST" }), (r) => t("db.connectedList", { name: r.name, list: r.tables.map((x) => x.name).join(", ") }))}>
+              <Icon name="sparkle" size={13} /> {t("db.addDemo")}</button>
+            <label className={`btn sm${busy ? " disabled" : ""}`}><Icon name="upload" size={13} /> {t("db.uploadSqlite")}
               <input type="file" accept=".sqlite,.sqlite3,.db" className="sr-only" disabled={!!busy} onChange={(e) => { uploadSqlite(e.target.files?.[0]); e.target.value = ""; }} /></label>
             <button className="btn sm" disabled={!!busy} onClick={() => setPgOpen(!pgOpen)}><Icon name="plus" size={13} /> PostgreSQL</button>
           </div>
         )}
       </header>
       {pgOpen && <PostgresForm busy={!!busy} onCancel={() => setPgOpen(false)}
-        onSubmit={async (body) => { if (await run(`Connecting ${body.name}`, () => api(`/projects/${project.id}/databases/postgres`, { method: "POST", body }), (r) => `${r.name} is connected: ${r.tables.length} tables.`)) setPgOpen(false); }} />}
+        onSubmit={async (body) => { if (await run(t("db.connecting", { name: body.name }), () => api(`/projects/${project.id}/databases/postgres`, { method: "POST", body }), (r) => t("db.connected", { name: r.name, n: r.tables.length }))) setPgOpen(false); }} />}
       {busy && <div className="progress indeterminate" role="status"><span /><em>{busy}…</em></div>}
       {msg && <p className={`inline-msg ${msg.tone}`} role={msg.tone === "err" ? "alert" : "status"}><Icon name={msg.tone === "err" ? "alert" : "check"} size={14} /> {msg.text}</p>}
       <div className="card">
         {dbs === null ? <div className="skeleton-line" /> : dbs.length === 0 ? (
-          <div className="empty small-empty"><Icon name="database" size={22} /><p>No database connected yet.</p>
-            {!project.can_manage && <p className="muted small">Workspace owners and admins connect databases.</p>}</div>
+          <div className="empty small-empty"><Icon name="database" size={22} /><p>{t("db.none")}</p>
+            {!project.can_manage && <p className="muted small">{t("db.adminsConnect")}</p>}</div>
         ) : (
           <ul className="source-list">{dbs.map((db) => <Connection key={db.id} db={db} project={project} busy={busy} run={run} ask={ask} />)}</ul>
         )}

@@ -46,10 +46,14 @@ describe("translations", () => {
 
 // Main screens named in R5: shell, landing, sign-in, overview, chat, answers, share page, knowledge, settings, tour.
 const MAIN = ["App.jsx", "Landing.jsx", "AuthPages.jsx", "Overview.jsx", "Chat.jsx", "AnswerCard.jsx", "ShareChat.jsx",
-  "Knowledge.jsx", "Settings.jsx", "Onboarding.jsx", "SpeakButton.jsx", "LangSwitch.jsx"];
+  "Knowledge.jsx", "Settings.jsx", "Onboarding.jsx", "SpeakButton.jsx", "LangSwitch.jsx",
+  // Builder, results and admin screens (translated after R5's main screens).
+  "Audit.jsx", "Members.jsx", "Analytics.jsx", "Status.jsx", "Evals.jsx", "Projects.jsx", "Dashboard.jsx",
+  "Databases.jsx", "ApprovalCard.jsx", "canvas/Builder.jsx", "canvas/ConfigPanel.jsx", "canvas/DesignDialog.jsx",
+  "canvas/PipelineNode.jsx", "canvas/RunConsole.jsx", "canvas/SharePanel.jsx", "canvas/Versions.jsx"];
 const here = dirname(fileURLToPath(import.meta.url));
 // Product and language names that stay the same in every language.
-const ALLOWED = /^(BharatAgent Studio|BharatAgent|Studio|English|తెలుగు|हिन्दी|తెలుగు · Telugu|हिन्दी · Hindi|PDF|SQL|GitHub)$/;
+const ALLOWED = /^(BharatAgent Studio|BharatAgent|Studio|English|తెలుగు|हिन्दी|తెలుగు · Telugu|हिन्दी · Hindi|PDF|SQL|GitHub|PostgreSQL|null)$/;
 
 describe("no hard-coded English on the main screens", () => {
   for (const file of MAIN) {
@@ -66,6 +70,20 @@ describe("no hard-coded English on the main screens", () => {
         if (!ALLOWED.test(m[2])) found.push(`${m[1]}="${m[2]}"`);
       }
       expect(found).toEqual([]);
+    });
+  }
+});
+
+// A key used in a screen but missing from the dictionary shows up as raw text (e.g. "share.btn"), so every fixed
+// t("...") key in the screens must exist in English. Keys built at run time (t(`x.${y}`)) fall back on purpose.
+describe("every key a screen uses exists", () => {
+  const srcDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const known = new Set(flat(en).map(([k]) => k));
+  for (const file of MAIN) {
+    it(file, () => {
+      const text = readFileSync(join(srcDir, file), "utf8");
+      const used = [...text.matchAll(/\bt\(\s*["']([\w.]+)["']/g)].map((m) => m[1]);
+      expect(used.filter((k) => !known.has(k))).toEqual([]);
     });
   }
 });

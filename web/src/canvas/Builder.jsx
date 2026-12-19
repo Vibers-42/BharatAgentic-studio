@@ -17,18 +17,17 @@ import DesignDialog, { DesignNotes } from "./DesignDialog.jsx";
 import {
   applyEvent, autoLayout, defaultCanvas, edgesWithActivity, errorsByNode, fromGraph, newNode, NODE_KINDS, PALETTE, targetHandle, toGraph,
 } from "./graphModel.js";
-import PipelineNode from "./PipelineNode.jsx";
+import PipelineNode, { kindLabel } from "./PipelineNode.jsx";
+import { t, useLang } from "../i18n/index.js";
 import RunConsole from "./RunConsole.jsx";
 
 const nodeTypes = { pipeline: PipelineNode };
 const DRAG_TYPE = "application/x-bharat-node";
 const NO_ERRORS = { byNode: {}, general: [] };
-const PALETTE_HINT = {
-  pdf: "Upload a PDF", url: "Fetch a docs page", repo: "Index a GitHub repository",
-  calculator: "Exact arithmetic", database: "Query live records with SQL", mcp: "Orders lookup; actions need approval",
-};
+// Palette hints: "builder.hints.pdf" etc.
 
 function BuilderInner({ project }) {
+  useLang(); // re-render when the language changes
   const start = useMemo(() => defaultCanvas(), []);
   const flow = useReactFlow();
   const [nodes, setNodes, onNodesChange] = useNodesState(start.nodes);
@@ -94,7 +93,7 @@ function BuilderInner({ project }) {
   useEffect(() => {
     refreshSaved();
     api("/models").then((d) => setModels(d.models)).catch(() => {});
-    api("/tools").then(setTools).catch(() => setTools({ mcp_servers: [{ name: "orders-db", ok: false, error: "Cannot reach the api.", tools: [] }] }));
+    api("/tools").then(setTools).catch(() => setTools({ mcp_servers: [{ name: "orders-db", ok: false, error: t("builder.noApi"), tools: [] }] }));
   }, [refreshSaved]);
   useEffect(() => { refreshSources(); }, [refreshSources]);
   // Contributors and managers edit; viewers (and contributors on someone else's agent) open and run saved agents.
@@ -173,7 +172,7 @@ function BuilderInner({ project }) {
     try {
       const data = await api(`/pipeline/validate?project_id=${project.id}`, { method: "POST", body: graph() });
       setErrors(errorsByNode(data.errors || []));
-      if (!quiet) say(data.valid ? "The agent is valid and ready to run." : `${data.errors.length} problem${data.errors.length > 1 ? "s" : ""} found: see the marked blocks.`, data.valid ? "ok" : "err");
+      if (!quiet) say(data.valid ? t("builder.valid") : t("builder.problemsFound", { n: data.errors.length }), data.valid ? "ok" : "err");
       return data.valid === true;
     } catch (err) {
       say(err.message, "err");
@@ -190,13 +189,13 @@ function BuilderInner({ project }) {
       if (!graphId) setMeta({ can_edit: true });
       setGraphId(data.id);
       setSavedJson(currentJson);
-      say(graphId ? `Saved “${name}”.` : `Saved as agent #${data.id} in ${project.name}. Everyone on the project can use it.`);
+      say(graphId ? t("builder.saved", { name }) : t("builder.savedNew", { id: data.id, project: project.name }));
       refreshSaved();
     } catch (err) {
       if (err.status === 422) {
         setErrors(errorsByNode(err.data?.detail?.errors || []));
-        say("Not saved: fix the problems marked on the canvas.", "err");
-      } else say(`Not saved: ${err.message}`, "err");
+        say(t("builder.notSavedFix"), "err");
+      } else say(t("builder.notSaved", { error: err.message }), "err");
     }
   }
 
@@ -228,9 +227,9 @@ function BuilderInner({ project }) {
       setDesign(null);
       resetRun();
       setTimeout(() => flow.fitView({ padding: 0.15, maxZoom: 1, duration: 300 }), 50);
-      say(`Opened “${label}”.`);
+      say(t("builder.opened", { name: label }));
     } catch (err) {
-      say(`Could not open agent ${id}: ${err.message}`, "err");
+      say(t("builder.openFailed", { id, error: err.message }), "err");
     }
   }
 
@@ -268,7 +267,7 @@ function BuilderInner({ project }) {
     // Fit once the new blocks are drawn, and again after React Flow has measured them (sizes arrive a moment later).
     setTimeout(() => flow.fitView({ padding: 0.15, maxZoom: 1, duration: 300 }), 50);
     setTimeout(() => flow.fitView({ padding: 0.15, maxZoom: 1, duration: 300 }), 400);
-    say(`Designed “${data.name}” with ${data.generation.label.split(":")[0]} in ${(data.generation.ms / 1000).toFixed(1)} s. Save it to use it in Chat.`);
+    say(t("builder.designed", { name: data.name, model: data.generation.label.split(":")[0], s: (data.generation.ms / 1000).toFixed(1) }));
   }
 
   function askSuggested(q) {
@@ -282,7 +281,7 @@ function BuilderInner({ project }) {
     resetRun();
     setPanel("run");
     if (canEdit && !(await validate(true))) {
-      setRunError("The agent is not valid: fix the problems marked on the canvas, then run again.");
+      setRunError(t("builder.notValid"));
       return;
     }
     setBusy(true);
@@ -310,10 +309,10 @@ function BuilderInner({ project }) {
         if (ev.type === "approval_required") setApprovals((a) => [...a, { ask: ev, decision: null }]);
         if (ev.type === "approval_result") setApprovals((a) => a.map((x) => (x.ask.approval_id === ev.approval_id ? { ...x, decision: ev.decision } : x)));
         if (ev.type === "result") setResult(ev);
-        if (ev.type === "error") setRunError(ev.code === "access_revoked" ? "Your access to this project was removed." : `${ev.stage}: ${ev.message}`);
+        if (ev.type === "error") setRunError(ev.code === "access_revoked" ? t("builder.revoked") : `${ev.stage}: ${ev.message}`);
       }, runAbort.current.signal);
     } catch (err) {
-      setRunError(err.name === "AbortError" ? "Stopped. The run was cancelled." : err.message);
+      setRunError(err.name === "AbortError" ? t("builder.stopped") : err.message);
     } finally {
       setBusy(false);
     }
@@ -329,53 +328,53 @@ function BuilderInner({ project }) {
 
   const problemCount = errors.general.length + Object.values(errors.byNode).reduce((n, m) => n + m.length, 0);
   const agentModel = agent ? models.find((m) => m.key === (agent.data.config.model || "groq")) : null;
-  const agentInfo = agent ? `Runs on ${agentModel?.label || agent.data.config.model}${agent.data.config.local_only ? " · local only" : ""}` : "";
+  const agentInfo = agent ? `${t("builder.runsOn", { model: agentModel?.label || agent.data.config.model })}${agent.data.config.local_only ? ` · ${t("projects.localOnly")}` : ""}` : "";
 
   return (
-    <section className="builder" aria-label="Agent builder">
+    <section className="builder" aria-label={t("builder.label")}>
       <header className="builder-bar">
         <div className="builder-title">
-          <input className="title-input" value={name} onChange={(e) => setName(e.target.value)} aria-label="Agent name" maxLength={80} />
+          <input className="title-input" value={name} onChange={(e) => setName(e.target.value)} aria-label={t("builder.name")} maxLength={80} />
           <span className={`pill ${graphId ? (dirty ? "warn" : "ok") : "idle"}`}>
-            {graphId ? (dirty && canEdit ? "Unsaved changes" : `Saved · #${graphId}`) : "Not saved"}
+            {graphId ? (dirty && canEdit ? t("builder.unsaved") : `${t("builder.savedPill")} · #${graphId}`) : t("builder.notSavedPill")}
           </span>
-          {!canEdit && <span className="pill idle" title="You can run this agent; only its creator and the project managers change it.">Read only</span>}
+          {!canEdit && <span className="pill idle" title={t("builder.readOnlyHint")}>{t("builder.readOnly")}</span>}
         </div>
         <div className="builder-actions">
-          <select className="select-sm" value="" onChange={(e) => load(e.target.value)} aria-label="Open a saved agent">
-            <option value="">Open agent…</option>
+          <select className="select-sm" value="" onChange={(e) => load(e.target.value)} aria-label={t("builder.openSaved")}>
+            <option value="">{t("builder.openAgent")}</option>
             {saved.map((s) => <option key={s.id} value={s.id}>#{s.id} · {s.name} ({s.created_by_name})</option>)}
           </select>
           <button className="btn magic" onClick={() => { setDesignSeed(""); setDesigning(true); }} disabled={!project.can_contribute}
-            title={project.can_contribute ? "Describe the use case and get a ready agent" : "Only contributors can create agents"}>
-            <Icon name="sparkle" size={15} /> <span className="hide-sm">Generate</span>
+            title={project.can_contribute ? t("builder.genHint") : t("builder.onlyContrib")}>
+            <Icon name="sparkle" size={15} /> <span className="hide-sm">{t("builder.generate")}</span>
           </button>
-          <button className="btn ghost" onClick={startNew} title="Start a new agent"><Icon name="newfile" size={15} /> <span className="hide-sm">New</span></button>
-          <button className="btn ghost" onClick={tidy} title="Tidy the layout"><Icon name="builder" size={15} /> <span className="hide-sm">Tidy</span></button>
-          <button className="btn ghost" onClick={() => validate(false)} title="Check the agent for problems"><Icon name="validate" size={15} /> <span className="hide-sm">Validate</span></button>
-          <button className="btn" onClick={save} disabled={!canEdit || (graphId && !dirty)} title={canEdit ? "" : "Only the creator and project managers can save this agent"}><Icon name="save" size={15} /> {graphId ? "Save" : "Save agent"}</button>
+          <button className="btn ghost" onClick={startNew} title={t("builder.newHint")}><Icon name="newfile" size={15} /> <span className="hide-sm">{t("builder.new")}</span></button>
+          <button className="btn ghost" onClick={tidy} title={t("builder.tidyHint")}><Icon name="builder" size={15} /> <span className="hide-sm">{t("builder.tidy")}</span></button>
+          <button className="btn ghost" onClick={() => validate(false)} title={t("builder.validateHint")}><Icon name="validate" size={15} /> <span className="hide-sm">{t("builder.validate")}</span></button>
+          <button className="btn" onClick={save} disabled={!canEdit || (graphId && !dirty)} title={canEdit ? "" : t("builder.onlyCreatorSave")}><Icon name="save" size={15} /> {graphId ? t("common.save") : t("builder.saveAgent")}</button>
           <VersionsButton graphId={graphId} canEdit={canEdit} dirty={dirty}
-            onRestored={async (n) => { await load(graphId); say(`Rolled back: v${n} is published again and back on the canvas.`); }} />{/* Task 2 */}
+            onRestored={async (n) => { await load(graphId); say(t("builder.rolledBack", { n })); }} />{/* Task 2 */}
           <ShareButton graphId={graphId} canEdit={canEdit} dirty={dirty} />{/* Task 1 */}
-          <button className="btn primary" onClick={openRun}><Icon name="play" size={14} /> Run</button>
+          <button className="btn primary" onClick={openRun}><Icon name="play" size={14} /> {t("db.run")}</button>
         </div>
       </header>
 
       <div className="builder-body">
-        <aside className="palette" aria-label="Blocks palette">
-          <div className="section-label">Sources</div>
+        <aside className="palette" aria-label={t("builder.palette")}>
+          <div className="section-label">{t("builder.sources")}</div>
           {PALETTE.filter((k) => NODE_KINDS[k].group === "source").map((k) => <PaletteItem key={k} kind={k} onAdd={addNode} />)}
-          <div className="section-label">Tools</div>
+          <div className="section-label">{t("status.tools")}</div>
           {PALETTE.filter((k) => NODE_KINDS[k].group === "tool").map((k) => <PaletteItem key={k} kind={k} onAdd={addNode} />)}
-          <p className="palette-tip"><Icon name="info" size={14} /><span>Drag a block onto the canvas, then draw a line from its handle to the <b>Agent</b>. Unconnected blocks are never used.</span></p>
+          <p className="palette-tip"><Icon name="info" size={14} /><span>{t("builder.tip")}</span></p>
         </aside>
 
         <div className="canvas-wrap">
           {problemCount > 0 && (
             <div className="canvas-banner" role="alert">
               <Icon name="alert" size={15} />
-              <span><b>{problemCount} problem{problemCount > 1 ? "s" : ""}</b> · {[...errors.general, ...Object.entries(errors.byNode).map(([id, m]) => `${id}: ${m[0]}`)][0]}</span>
-              <button className="btn ghost sm" onClick={() => setErrors(NO_ERRORS)} aria-label="Dismiss problems"><Icon name="x" size={14} /></button>
+              <span><b>{t("builder.problems", { n: problemCount })}</b> · {[...errors.general, ...Object.entries(errors.byNode).map(([id, m]) => `${id}: ${m[0]}`)][0]}</span>
+              <button className="btn ghost sm" onClick={() => setErrors(NO_ERRORS)} aria-label={t("builder.dismiss")}><Icon name="x" size={14} /></button>
             </div>
           )}
           {showHero && (
@@ -403,20 +402,20 @@ function BuilderInner({ project }) {
               <Controls showInteractive={false} />
             </ReactFlow>
           </div>
-          <div className="legend" aria-label="Status legend">
-            {[["running", "Running"], ["done", "Done"], ["searched", "Searched"], ["cited", "Cited"], ["error", "Failed"]].map(([s, l]) => (
-              <span key={s}><i className={`dot s-${s}`} /> {l}</span>
+          <div className="legend" aria-label={t("builder.legend")}>
+            {["running", "done", "searched", "cited", "error"].map((s) => (
+              <span key={s}><i className={`dot s-${s}`} /> {t(`builder.status.${s}`)}</span>
             ))}
           </div>
         </div>
 
-        <aside className="side-panel" aria-label="Inspector and run">
+        <aside className="side-panel" aria-label={t("builder.side")}>
           <div className="tabs" role="tablist">
             <button role="tab" aria-selected={panel === "inspect"} className={panel === "inspect" ? "on" : ""} onClick={() => setPanel("inspect")}>
-              <Icon name="builder" size={14} /> Inspector
+              <Icon name="builder" size={14} /> {t("builder.inspector")}
             </button>
             <button role="tab" aria-selected={panel === "run"} className={panel === "run" ? "on" : ""} onClick={openRun}>
-              <Icon name="play" size={13} /> Run {busy && <span className="spinner" />}
+              <Icon name="play" size={13} /> {t("db.run")} {busy && <span className="spinner" />}
             </button>
           </div>
           <div className="side-panel-body">
@@ -447,26 +446,23 @@ function BuilderInner({ project }) {
   );
 }
 
-const START_EXAMPLES = [
-  ["Clinic · Telugu", "Answer patient questions about our clinic's refund and cancellation policy in Telugu, and work out refund amounts."],
-  ["College · Hindi", "Help students of our college find admission dates, fees and hostel rules from the prospectus, in Hindi."],
-  ["Pharmacy desk", "Front desk agent for our clinic pharmacy: look up order status and cancel orders when patients ask, in English."],
-];
+const START_EXAMPLES = [["builder.startClinic", "design.ex1"], ["builder.startCollege", "design.ex2"], ["builder.startPharmacy", "design.ex4"]];
 
 function StartCard({ onGenerate, onDismiss }) {
+  useLang(); // re-render when the language changes
   return (
-    <div className="start-card" role="region" aria-label="Start with a description">
-      <button className="btn ghost icon-btn sm start-close" onClick={onDismiss} aria-label="Hide and build by hand"><Icon name="x" size={14} /></button>
+    <div className="start-card" role="region" aria-label={t("builder.startLabel")}>
+      <button className="btn ghost icon-btn sm start-close" onClick={onDismiss} aria-label={t("builder.hideStart")}><Icon name="x" size={14} /></button>
       <span className="start-icon"><Icon name="sparkle" size={22} /></span>
-      <h3>Describe your assistant</h3>
-      <p className="muted">One sentence is enough. BharatAgent picks the sources, tools, language and guardrails, and draws the agent here.</p>
+      <h3>{t("builder.describe")}</h3>
+      <p className="muted">{t("builder.describeHint")}</p>
       <div className="start-examples">
         {START_EXAMPLES.map(([label, text]) => (
-          <button key={label} type="button" className="suggestion" onClick={() => onGenerate(text)} title={text}>{label}</button>
+          <button key={label} type="button" className="suggestion" onClick={() => onGenerate(t(text))} title={t(text)}>{t(label)}</button>
         ))}
       </div>
-      <button className="btn magic lg" onClick={() => onGenerate("")}><Icon name="sparkle" size={16} /> Generate an agent</button>
-      <span className="muted small">or drag blocks from the left to build it by hand</span>
+      <button className="btn magic lg" onClick={() => onGenerate("")}><Icon name="sparkle" size={16} /> {t("builder.generateAgent")}</button>
+      <span className="muted small">{t("builder.orDrag")}</span>
     </div>
   );
 }
@@ -476,11 +472,11 @@ function PaletteItem({ kind, onAdd }) {
   return (
     <button type="button" className={`palette-item group-${spec.group}`} draggable
       onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, kind); e.dataTransfer.effectAllowed = "copy"; }}
-      onClick={() => onAdd(kind)} title={`Add ${spec.label} (click, or drag onto the canvas)`}>
+      onClick={() => onAdd(kind)} title={t("builder.addHint", { name: kindLabel(kind, spec.label) })}>
       <span className={`chip-icon group-${spec.group}`}><Icon name={kind} size={16} /></span>
       <span className="palette-text">
-        <strong>{spec.label}</strong>
-        <span className="muted small">{PALETTE_HINT[kind]}</span>
+        <strong>{kindLabel(kind, spec.label)}</strong>
+        <span className="muted small">{t(`builder.hints.${kind}`)}</span>
       </span>
       <Icon name="plus" size={14} className="palette-plus" />
     </button>

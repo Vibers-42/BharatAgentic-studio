@@ -6,14 +6,12 @@ import { useState } from "react";
 import { api } from "../api.js";
 import { Modal } from "../App.jsx";
 import Icon from "../Icon.jsx";
+import { t, useLang } from "../i18n/index.js";
 
-const EXAMPLES = [
-  "Answer patient questions about our clinic's refund and cancellation policy in Telugu, and work out refund amounts.",
-  "Help students of our college find admission dates, fees and hostel rules from the prospectus, in Hindi.",
-  "Support agent for our shop: look up order status and answer questions from our returns policy page.",
-];
+const EXAMPLES = ["design.ex1", "design.ex2", "design.ex3"];
 
 export default function DesignDialog({ project, onClose, onDesigned, initial = "" }) {
+  useLang(); // re-render when the language changes
   const [description, setDescription] = useState(initial);
   const [localOnly, setLocalOnly] = useState(!!project.local_only);
   const [busy, setBusy] = useState(false);
@@ -33,35 +31,35 @@ export default function DesignDialog({ project, onClose, onDesigned, initial = "
   }
 
   return (
-    <Modal title="Generate an agent from a description" onClose={() => !busy && onClose()}>
+    <Modal title={t("design.title")} onClose={() => !busy && onClose()}>
       <form className="stack form" onSubmit={submit}>
         <label className="field">
-          <span className="field-label">What should the agent do, and for whom?</span>
+          <span className="field-label">{t("design.what")}</span>
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={4} maxLength={1500} autoFocus
-            disabled={busy} placeholder="e.g. Answer patient questions from our clinic's refund policy in Telugu" />
-          <span className="field-hint">The agent picks its sources, tools, language and guardrails from this. It replaces the current canvas; nothing is saved until you save it.</span>
+            disabled={busy} placeholder={t("design.placeholder")} />
+          <span className="field-hint">{t("design.hint")}</span>
         </label>
         <div className="stack">
-          <span className="field-label">Or start from an example</span>
+          <span className="field-label">{t("design.orExample")}</span>
           <div className="design-examples">
-            {EXAMPLES.map((x) => (
-              <button key={x} type="button" className="suggestion" disabled={busy} onClick={() => setDescription(x)}>{x}</button>
+            {EXAMPLES.map((k) => (
+              <button key={k} type="button" className="suggestion" disabled={busy} onClick={() => setDescription(t(k))}>{t(k)}</button>
             ))}
           </div>
         </div>
         <label className="switch-row">
           <span>
-            <span className="switch-label">Local only</span>
-            <span className="field-hint">Design it with the model on this computer, and keep the agent local.</span>
+            <span className="switch-label">{t("projects.localOnly")}</span>
+            <span className="field-hint">{t("design.localHint")}</span>
           </span>
           <input type="checkbox" role="switch" className="switch" checked={localOnly} disabled={busy || project.local_only}
-            onChange={(e) => setLocalOnly(e.target.checked)} aria-label="Local only" />
+            onChange={(e) => setLocalOnly(e.target.checked)} aria-label={t("projects.localOnly")} />
         </label>
         {error && <p className="inline-msg err" role="alert"><Icon name="alert" size={14} /> {error}</p>}
         <div className="row-end">
-          <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>Cancel</button>
+          <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>{t("common.cancel")}</button>
           <button className="btn primary" disabled={busy || description.trim().length < 10}>
-            {busy ? <span className="spinner" /> : <Icon name="sparkle" size={15} />} {busy ? "Designing your agent…" : "Generate agent"}
+            {busy ? <span className="spinner" /> : <Icon name="sparkle" size={15} />} {busy ? t("design.designing") : t("design.generate")}
           </button>
         </div>
       </form>
@@ -70,6 +68,7 @@ export default function DesignDialog({ project, onClose, onDesigned, initial = "
 }
 
 export function DesignNotes({ design, onSelectNode, onAsk, onDismiss }) {
+  useLang(); // re-render when the language changes
   const g = design.generation;
   return (
     <div className="inspector design-notes">
@@ -77,38 +76,38 @@ export function DesignNotes({ design, onSelectNode, onAsk, onDismiss }) {
         <span className="chip-icon group-main"><Icon name="sparkle" size={16} /></span>
         <div>
           <strong>{design.name}</strong>
-          <div className="muted small">Designed by {g.label} in {(g.ms / 1000).toFixed(1)} s{g.fallback ? ` (after ${g.fallback.from} failed)` : ""}</div>
+          <div className="muted small">{t("design.by", { model: g.label, s: (g.ms / 1000).toFixed(1) })}{g.fallback ? ` ${t("design.after", { from: g.fallback.from })}` : ""}</div>
         </div>
-        <button className="btn ghost icon-btn sm push" onClick={onDismiss} aria-label="Close the design notes"><Icon name="x" size={14} /></button>
+        <button className="btn ghost icon-btn sm push" onClick={onDismiss} aria-label={t("design.close")}><Icon name="x" size={14} /></button>
       </div>
       {design.summary && <p>{design.summary}</p>}
 
       {design.reasons?.length > 0 && (
         <div className="stack">
-          <span className="field-label">Why these blocks</span>
+          <span className="field-label">{t("design.why")}</span>
           <ul className="design-list">{design.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
         </div>
       )}
 
       <div className="stack">
-        <span className="field-label">Next steps</span>
+        <span className="field-label">{t("design.next")}</span>
         <ol className="design-steps">
-          {design.reused_sources?.map((t) => (
-            <li key={t} className="done"><Icon name="check" size={13} /> Uses the project's “{t}”</li>
+          {design.reused_sources?.map((name) => (
+            <li key={name} className="done"><Icon name="check" size={13} /> {t("design.uses", { name })}</li>
           ))}
           {design.todo.map((s) => (
             <li key={s.node_id}>
               <button type="button" className="linkish" onClick={() => onSelectNode(s.node_id)}>{s.text}</button>
-              <span className="muted small"> · block {s.node_id}</span>
+              <span className="muted small"> · {t("design.block", { id: s.node_id })}</span>
             </li>
           ))}
-          <li>Ask a question in Run; Save to share the agent with the project.</li>
+          <li>{t("design.askRun")}</li>
         </ol>
       </div>
 
       {design.suggested_questions?.length > 0 && (
         <div className="stack">
-          <span className="field-label">Try asking</span>
+          <span className="field-label">{t("design.try")}</span>
           <div className="design-examples">
             {design.suggested_questions.map((q) => (
               <button key={q} type="button" className="suggestion" onClick={() => onAsk(q)}>{q}</button>
@@ -116,7 +115,7 @@ export function DesignNotes({ design, onSelectNode, onAsk, onDismiss }) {
           </div>
         </div>
       )}
-      <p className="muted small">Click any block to change it. The design is checked by the same rules as a hand-drawn agent.</p>
+      <p className="muted small">{t("design.click")}</p>
     </div>
   );
 }

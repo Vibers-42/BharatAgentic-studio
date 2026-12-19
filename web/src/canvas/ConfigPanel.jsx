@@ -6,19 +6,11 @@ import Icon from "../Icon.jsx";
 import { useEffect, useState } from "react";
 import { api, upload } from "../api.js";
 import { kindOf, NODE_KINDS } from "./graphModel.js";
+import { t, useLang } from "../i18n/index.js";
+import { kindLabel } from "./PipelineNode.jsx";
 
-const CHECKS = [
-  ["empty", "Empty questions"],
-  ["abuse", "Abusive language"],
-  ["off_topic", "Off-topic questions"],
-];
-
-const ABOUT = {
-  input: "Receives the question and detects its language (English, Telugu or Hindi).",
-  router: "Chooses the path: search the sources, call a tool, or answer directly. Each decision is shown in the run log.",
-  output: "Packs the answer with citations, tokens, cost and the model that answered.",
-  tool_calculator: "Exact arithmetic for amounts in your documents: + − × ÷, percentages (18% of 4500), round, min, max, sqrt. The agent's model decides the expression; the calculator computes it safely (no code runs).",
-};
+const CHECKS = ["empty", "abuse", "off_topic"];
+const ABOUT = ["input", "router", "output", "tool_calculator"];
 
 function Field({ label, children, hint }) {
   return (
@@ -46,14 +38,14 @@ function Switch({ checked, onChange, label, hint, disabled }) {
 function McpTools({ tools, allowWrite }) {
   const server = tools?.mcp_servers?.[0];
   if (!tools) return <div className="skeleton-line" />;
-  if (!server?.ok) return <p className="inline-msg err"><Icon name="alert" size={14} /> {server?.error || "MCP runner unavailable"}</p>;
+  if (!server?.ok) return <p className="inline-msg err"><Icon name="alert" size={14} /> {server?.error || t("config.mcpDown")}</p>;
   return (
     <ul className="mcp-tools">
-      {server.tools.map((t) => (
-        <li key={t.name}>
-          <span className="mono">{t.name}</span>
-          <span className={`pill ${t.read_only ? "ok" : "warn"}`}>{t.read_only ? "read-only" : allowWrite ? "changes data · asks you first" : "changes data · off"}</span>
-          <span className="muted small">{t.description}</span>
+      {server.tools.map((x) => (
+        <li key={x.name}>
+          <span className="mono">{x.name}</span>
+          <span className={`pill ${x.read_only ? "ok" : "warn"}`}>{x.read_only ? t("db.readOnly") : allowWrite ? t("config.writesAsk") : t("config.writesOff")}</span>
+          <span className="muted small">{x.description}</span>
         </li>
       ))}
     </ul>
@@ -61,12 +53,13 @@ function McpTools({ tools, allowWrite }) {
 }
 
 export default function ConfigPanel({ node, models, project, sources = [], canEdit = true, tools, connected, onConnect, onConfig, onDelete, errors, onChangedSources }) {
+  useLang(); // re-render when the language changes
   if (!node) {
     return (
       <div className="empty small-empty">
         <Icon name="builder" size={22} />
-        <p>Select a block to configure it.</p>
-        <p className="muted small">Drag a source or tool from the palette, then draw a line from its handle to the Agent.</p>
+        <p>{t("config.select")}</p>
+        <p className="muted small">{t("config.drag")}</p>
       </div>
     );
   }
@@ -81,7 +74,7 @@ export default function ConfigPanel({ node, models, project, sources = [], canEd
       <div className="inspector-head">
         <span className={`chip-icon group-${spec.group}`}><Icon name={kind} size={16} /></span>
         <div>
-          <strong>{spec.label}</strong>
+          <strong>{kindLabel(kind, spec.label)}</strong>
           <div className="muted mono small">{node.id} · {type}</div>
         </div>
       </div>
@@ -93,43 +86,41 @@ export default function ConfigPanel({ node, models, project, sources = [], canEd
         </div>
       )}
 
-      {ABOUT[type] && <p className="muted">{ABOUT[type]}</p>}
+      {ABOUT.includes(type) && <p className="muted">{t(`config.about.${type}`)}</p>}
 
       {type === "router" && (
-        <Field label="How it decides" hint={config.mode === "model"
-          ? "The model plans each step: it writes its own searches, calls tools with numbers it found, and stops when it can answer (at most 4 steps). Answers still cite your documents."
-          : "Fixed rules pick one path: search, one tool, or answer directly. Fast and predictable."}>
-          <select value={config.mode || "rules"} disabled={!canEdit} aria-label="Router mode"
+        <Field label={t("config.howDecides")} hint={config.mode === "model" ? t("config.modelHint") : t("config.rulesHint")}>
+          <select value={config.mode || "rules"} disabled={!canEdit} aria-label={t("config.routerMode")}
             onChange={(e) => onConfig(e.target.value === "model" ? { ...config, mode: "model" } : (({ mode, ...rest }) => rest)(config))}>
-            <option value="rules">Fixed rules</option>
-            <option value="model">The model plans the steps</option>
+            <option value="rules">{t("config.rules")}</option>
+            <option value="model">{t("config.modelPlans")}</option>
           </select>
         </Field>
       )}
 
       {type === "agent" && (
         <>
-          <Field label="Model" hint={models.find((m) => m.key === (config.model || "groq"))?.why_not_ready || "The chat's model choice overrides this for one question."}>
-            <select value={config.model || "groq"} onChange={(e) => set("model", e.target.value)} aria-label="Agent model">
+          <Field label={t("usage.model")} hint={models.find((m) => m.key === (config.model || "groq"))?.why_not_ready || t("config.modelOverride")}>
+            <select value={config.model || "groq"} onChange={(e) => set("model", e.target.value)} aria-label={t("config.agentModel")}>
               {models.filter((m) => (!config.local_only || m.local) && (m.ready || m.key === (config.model || "groq"))).map((m) => (
-                <option key={m.key} value={m.key}>{m.label}{m.local ? "" : " · cloud"}{m.ready ? "" : " (not set up)"}</option>
+                <option key={m.key} value={m.key}>{m.label}{m.local ? "" : ` · ${t("config.cloud")}`}{m.ready ? "" : ` (${t("status.notSetUp")})`}</option>
               ))}
             </select>
           </Field>
-          <Field label="Answer language">
-            <select value={config.language || "en"} onChange={(e) => set("language", e.target.value)} aria-label="Agent language">
+          <Field label={t("config.answerLang")}>
+            <select value={config.language || "en"} onChange={(e) => set("language", e.target.value)} aria-label={t("config.answerLang")}>
               <option value="en">English</option>
               <option value="te">తెలుగు · Telugu</option>
               <option value="hi">हिन्दी · Hindi</option>
             </select>
           </Field>
-          <Field label="Role and tone (optional)" hint="Who the agent serves and how it talks. The citation rules always apply on top.">
+          <Field label={t("config.role")} hint={t("config.roleHint")}>
             <textarea value={config.instructions || ""} rows={3} maxLength={800} disabled={!canEdit}
               onChange={(e) => onConfig(e.target.value ? { ...config, instructions: e.target.value } : (({ instructions, ...rest }) => rest)(config))}
-              placeholder="e.g. You help patients of a small clinic. Answer simply and politely." aria-label="Agent role and tone" />
+              placeholder={t("config.rolePlaceholder")} aria-label={t("config.role")} />
           </Field>
-          <Switch label="Local only" checked={config.local_only === true}
-            hint="No cloud AI at all, not even as fallback. Answers come from Qwen on this computer."
+          <Switch label={t("projects.localOnly")} checked={config.local_only === true}
+            hint={t("config.localHint")}
             onChange={(on) => onConfig({ ...config, local_only: on,
               model: on && !models.find((m) => m.key === config.model)?.local ? "local" : config.model })} />
         </>
@@ -137,17 +128,17 @@ export default function ConfigPanel({ node, models, project, sources = [], canEd
 
       {type === "guardrails" && (
         <div className="stack">
-          <span className="field-label">Block</span>
-          {CHECKS.map(([c, label]) => (
+          <span className="field-label">{t("config.block")}</span>
+          {CHECKS.map((c) => (
             <label key={c} className="check-row">
               <input type="checkbox" checked={(config.block || []).includes(c)}
                 onChange={(e) => set("block", e.target.checked ? [...(config.block || []), c] : (config.block || []).filter((x) => x !== c))} />
-              {label}
+              {t(`config.checks.${c}`)}
             </label>
           ))}
-          <span className="field-label">Always on</span>
-          <span className="check-row muted"><Icon name="lock" size={13} /> Prompt-injection attempts (English, Telugu, Hindi)</span>
-          <span className="check-row muted"><Icon name="lock" size={13} /> Hide phone, Aadhaar, email and PAN numbers</span>
+          <span className="field-label">{t("config.alwaysOn")}</span>
+          <span className="check-row muted"><Icon name="lock" size={13} /> {t("config.injection")}</span>
+          <span className="check-row muted"><Icon name="lock" size={13} /> {t("config.pii")}</span>
         </div>
       )}
 
@@ -162,32 +153,32 @@ export default function ConfigPanel({ node, models, project, sources = [], canEd
 
       {type === "tool_mcp" && (
         <>
-          <Field label="Server" hint="Only servers the api knows can be used.">
-            <select value={config.server || ""} onChange={(e) => set("server", e.target.value)} aria-label="MCP server">
-              {!config.server && <option value="">Choose…</option>}
+          <Field label={t("config.server")} hint={t("config.serverHint")}>
+            <select value={config.server || ""} onChange={(e) => set("server", e.target.value)} aria-label={t("config.server")}>
+              {!config.server && <option value="">{t("config.choose")}</option>}
               {(tools?.mcp_servers || [{ name: "orders-db" }]).map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}
             </select>
           </Field>
-          <Switch label="Allow actions that change data" checked={config.allow_write === true} disabled={!canEdit}
-            hint="For example cancelling an order. Each action pauses the answer until you click Approve; no answer in 2 minutes means No."
+          <Switch label={t("config.allowActions")} checked={config.allow_write === true} disabled={!canEdit}
+            hint={t("config.allowActionsHint")}
             onChange={(on) => onConfig(on ? { ...config, mode: "read_write", allow_write: true }
               : (({ allow_write, ...rest }) => ({ ...rest, mode: "read_only" }))(config))} />
           <div className="stack">
-            <span className="field-label">Tools on {config.server || "the server"}</span>
+            <span className="field-label">{t("config.toolsOn", { server: config.server || "—" })}</span>
             <McpTools tools={tools} allowWrite={config.allow_write === true} />
           </div>
         </>
       )}
 
       {isExtra && (
-        <Switch label="Connected to Agent" checked={connected} onChange={onConnect}
-          hint="Same as drawing a line to the Agent. Only connected sources and tools are ever used." />
+        <Switch label={t("config.connected")} checked={connected} onChange={onConnect}
+          hint={t("config.connectedHint")} />
       )}
 
       {isExtra && (
-        <button className="btn ghost subtle-danger" onClick={onDelete}><Icon name="trash" size={14} /> Remove block</button>
+        <button className="btn ghost subtle-danger" onClick={onDelete}><Icon name="trash" size={14} /> {t("config.removeBlock")}</button>
       )}
-      {!isExtra && <p className="muted small">Part of the fixed main line: Input → Guardrails → Router → Agent → Output.</p>}
+      {!isExtra && <p className="muted small">{t("config.mainLine")}</p>}
     </div>
   );
 }
@@ -208,19 +199,19 @@ function DatabasePicker({ config, project, canEdit, onConfig }) {
   };
   return (
     <div className="stack">
-      <p className="muted">Answers questions about live records (counts, lists, dates) by writing SQL. The query and its rows are shown with every answer.</p>
+      <p className="muted">{t("config.sqlAbout")}</p>
       <label className="field">
-        <span className="field-label">Database</span>
-        <select value={config.connection_ref || ""} disabled={!canEdit || !dbs} onChange={(e) => pick(e.target.value ? Number(e.target.value) : undefined)} aria-label="Database">
-          <option value="">{dbs?.length === 0 ? "No databases in this project" : "Choose a database…"}</option>
-          {(dbs || []).map((d) => <option key={d.id} value={d.id}>{d.name} ({d.tables.length} tables)</option>)}
+        <span className="field-label">{t("db.database")}</span>
+        <select value={config.connection_ref || ""} disabled={!canEdit || !dbs} onChange={(e) => pick(e.target.value ? Number(e.target.value) : undefined)} aria-label={t("db.database")}>
+          <option value="">{dbs?.length === 0 ? t("config.noDbs") : t("config.chooseDb")}</option>
+          {(dbs || []).map((d) => <option key={d.id} value={d.id}>{d.name} ({t("db.nTables", { n: d.tables.length })})</option>)}
         </select>
-        <span className="field-hint">{current ? `${current.summary}. Tables: ${(current.allowed_tables?.length ? current.allowed_tables : current.tables.map((t) => t.name)).join(", ")}.`
-          : "Connect databases on the Knowledge page (owners and admins)."}</span>
+        <span className="field-hint">{current ? `${current.summary}. ${t("config.tables")}: ${(current.allowed_tables?.length ? current.allowed_tables : current.tables.map((x) => x.name)).join(", ")}.`
+          : t("config.connectDbs")}</span>
       </label>
       {current && (
-        <Switch label="Allow changes to rows" checked={config.allow_write === true} disabled={!canEdit || !current.allow_write}
-          hint={current.allow_write ? "INSERT, UPDATE or DELETE. Each one pauses the answer until you click Approve." : "Writing is off for this database (Knowledge page)."}
+        <Switch label={t("config.allowRows")} checked={config.allow_write === true} disabled={!canEdit || !current.allow_write}
+          hint={current.allow_write ? t("config.allowRowsHint") : t("config.writingOff")}
           onChange={(on) => onConfig(on ? { ...config, allow_write: true } : (({ allow_write, ...rest }) => rest)(config))} />
       )}
       {error && <p className="inline-msg err" role="alert"><Icon name="alert" size={14} /> {error}</p>}
@@ -247,29 +238,29 @@ function ProjectSource({ kind, config, project, sources, canEdit, onPick, onChan
   return (
     <div className="stack">
       <label className="field">
-        <span className="field-label">Project knowledge</span>
-        <select value={config.source_ref || ""} disabled={!canEdit} onChange={(e) => onPick(e.target.value ? Number(e.target.value) : undefined)} aria-label="Project source">
-          <option value="">Choose a source…</option>
-          {fits.map((s) => <option key={s.id} value={s.id}>{s.title} ({s.status}{s.status === "ready" ? `, ${s.chunk_count} chunks` : ""})</option>)}
+        <span className="field-label">{t("config.knowledge")}</span>
+        <select value={config.source_ref || ""} disabled={!canEdit} onChange={(e) => onPick(e.target.value ? Number(e.target.value) : undefined)} aria-label={t("config.knowledge")}>
+          <option value="">{t("config.chooseSource")}</option>
+          {fits.map((s) => <option key={s.id} value={s.id}>{s.title} ({s.status}{s.status === "ready" ? `, ${t("builder.chunks", { n: s.chunk_count })}` : ""})</option>)}
         </select>
-        <span className="field-hint">{current ? `Added by ${current.uploaded_by_name}. Used by ${current.used_by_agents} saved agent(s).` : "Sources are shared by every agent and member of the project."}</span>
+        <span className="field-hint">{current ? t("config.addedBy", { name: current.uploaded_by_name, n: current.used_by_agents }) : t("config.shared")}</span>
       </label>
       {canEdit && project.can_contribute && (
         kind === "pdf" ? (
           <label className={`dropzone${busy ? " disabled" : ""}`}>
             <input type="file" className="sr-only" accept=".pdf,.txt,.md,.markdown,.docx,.csv,.xlsx" disabled={!!busy}
-              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) add(() => upload(`/projects/${project.id}/sources/file`, f), `Indexing ${f.name}`); }} />
-            <Icon name="upload" size={16} /><span><b>Add a new file</b> to the project</span>
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) add(() => upload(`/projects/${project.id}/sources/file`, f), t("config.indexingFile", { name: f.name })); }} />
+            <Icon name="upload" size={16} /><span>{t("config.addFile")}</span>
           </label>
         ) : (
-          <form className="link-form" onSubmit={(e) => { e.preventDefault(); add(() => api(`/projects/${project.id}/sources/${kind}`, { method: "POST", body: { url: link.trim() } }), "Indexing"); }}>
+          <form className="link-form" onSubmit={(e) => { e.preventDefault(); add(() => api(`/projects/${project.id}/sources/${kind}`, { method: "POST", body: { url: link.trim() } }), t("config.indexing")); }}>
             <input value={link} onChange={(e) => setLink(e.target.value)} placeholder={kind === "repo" ? "https://github.com/owner/repo" : "https://docs.example.com/page"}
-              aria-label={kind === "repo" ? "GitHub repo address" : "Docs link address"} disabled={!!busy} />
-            <button className="btn" disabled={!!busy || !link.trim()}>{kind === "repo" ? "Download" : "Fetch"}</button>
+              aria-label={kind === "repo" ? t("config.repoAddr") : t("config.linkAddr")} disabled={!!busy} />
+            <button className="btn" disabled={!!busy || !link.trim()}>{kind === "repo" ? t("config.download") : t("config.fetch")}</button>
           </form>
         )
       )}
-      {busy && <div className="progress indeterminate" role="status"><span /><em>{busy}: reading, chunking and embedding…</em></div>}
+      {busy && <div className="progress indeterminate" role="status"><span /><em>{busy}: {t("config.reading")}</em></div>}
       {error && <p className="inline-msg err" role="alert"><Icon name="alert" size={14} /> {error}</p>}
     </div>
   );
