@@ -1,11 +1,14 @@
 # BharatAgent Studio: technical details
 
 Everything about running, testing and how each part of the prototype works, phase by phase. The short
-overview (main features, and what is left for the final product) is in the [main README](../README.md).
+overview (main features, the architecture diagram, and what is left for the final product) is in the
+[main README](../README.md). The hackathon (Phase 2) additions are in
+[Phase 2 (hackathon) additions](#phase-2-hackathon-additions).
 
 ## Start everything
 
-Windows with Docker Desktop (PowerShell):
+Windows with Docker Desktop: double-click `setup.cmd` (it writes `.env`, starts everything and creates a demo
+account), or by hand in PowerShell:
 
 ```powershell
 Copy-Item .env.example .env     # then fill in your keys and a database password
@@ -43,6 +46,12 @@ docker compose exec api python -m app.admin claim-legacy you@example.com
 ```
 
 ## Tests
+
+One command runs every api, database and web test with coverage (Windows: `powershell -ExecutionPolicy Bypass
+-File scripts\test-all.ps1`; Linux/macOS: `bash scripts/test-all.sh`). The MySQL server tests run only when
+`TEST_MYSQL_HOST` (and `TEST_MYSQL_ROOT_PASSWORD`) point at a MySQL server.
+
+The older checks, one per phase:
 
 ```bash
 pip install -r tests/requirements.txt -r api/requirements.txt
@@ -85,7 +94,8 @@ Examples: [default.json](../api/app/pipeline/examples/default.json) (the five bl
 [full.json](../api/app/pipeline/examples/full.json) (the handoff example with 2 sources and 2 tools).
 
 Node types: `input`, `guardrails`, `router`, `agent`, `output`, `source_repo`, `source_doc`
-(a file, or a docs link with `{"url": ...}`), `tool_calculator`, `tool_mcp`.
+(a file, or a docs link with `{"url": ...}`), `tool_calculator`, `tool_mcp`, `tool_sql` (a database
+connection). The router's `mode` is `rules` (default) or `plan` (the model plans the steps).
 
 Validation rules (every broken rule is reported, each with its own code and message):
 exactly one of each main block; the main line input → guardrails → router → agent → output has no
@@ -283,7 +293,7 @@ Plan, implementation, security and demo: [docs/PHASE_8_PLAN.md](PHASE_8_PLAN.md)
   share the link yourself). The invited person signs in or registers with that email and accepts; an owner
   or admin then **confirms** the membership.
 - **Projects:** each has its own members (**contributor** adds knowledge and agents, **viewer** reads and
-  asks), knowledge, agents and conversations. A project can be **local only**: no cloud model is ever used.
+  asks; since Phase 2 the app calls them **Builder** and **End user**, and workspace owners/admins **Admin**), knowledge, agents and conversations. A project can be **local only**: no cloud model is ever used.
 - **Knowledge** is added once per project (PDF, Word, Markdown, TXT, CSV, Excel, a GitHub repo or a docs
   page) and used by every agent of the project; agents point at sources instead of holding copies.
 - **Conversations** are private to the person who started them, stored with every answer, its citations,
@@ -311,6 +321,187 @@ Plan, implementation, security and demo: [docs/PHASE_8_PLAN.md](PHASE_8_PLAN.md)
 The interface is dark by default with a light theme (switch at the bottom of the sidebar), works from
 phone to desktop width (the sidebar becomes a menu on small screens), uses no web fonts or icon packages,
 and has visible keyboard focus and labelled controls.
+
+## Phase 2 (hackathon) additions
+
+The official Phase-2 requirements (R1-R5 and NFR) and where each is shown are in the
+[README](../README.md#phase-2-hackathon-requirements); the team's plan is in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+This section explains how each addition works.
+
+```mermaid
+flowchart LR
+  q["Question<br/>(chat, share link, widget)"] --> i["Input<br/>language, incl. Telugu/Hindi<br/>in English letters"]
+  i --> g["Guardrails<br/>mask phone/Aadhaar/email/PAN<br/>block prompt injection"]
+  g -->|blocked| log
+  g --> r["Router<br/>fixed rules, or<br/>the model plans (max 4 steps)"]
+  r --> a["Agent<br/>search pgvector, tools, SQL<br/>Groq → Gemini → Qwen"]
+  a --> o["Output<br/>citation + sentence check<br/>full / partial / I don't know"]
+  o --> log[("question_log<br/>Analytics")]
+  subgraph api["every request"]
+    auth["session + CSRF + role check (403)"] --- rl["rate limit (429)"] --- au["audit log"]
+  end
+```
+
+### Agent generator: describe it, get an agent (R1)
+
+`POST /pipeline/design` with one sentence ("Answer patient questions about our refund policy in Telugu"). The
+model never writes the graph: it fills in a small JSON design (name, language, instructions, which of the
+project's ready sources and which tools, which guardrails), and [designer.py](../api/app/pipeline/designer.py)
+compiles it into the five-block graph with fixed ids and known node types only, then validates it like a graph
+drawn by hand. Anything still missing (a document to upload) comes back as "todo" steps next to the canvas.
+
+### Share links and the website widget (R1)
+
+- `POST /graphs/{id}/share` makes a link `/#/share/<slug>` that anyone can open without an account;
+  `DELETE /share/{id}` revokes it at once. Visitors use `GET /public/share/{slug}` and `POST /public/share/{slug}/ask`.
+- A visitor gets the agent's **published version** (below), so editing the draft never changes what visitors
+  see; an agent that was never published runs its saved draft.
+- Each link has its own limit, 30 questions a minute by default (`rate_per_min`, 1-300); past it the answer is
+  429 with `Retry-After`. Guardrails run for visitors as for members.
+- The widget is one script tag: [web/public/embed.js](../web/public/embed.js) adds a chat bubble that opens the
+  share page in a frame on any website.
+
+### Versions and rollback (R1)
+
+- **Publish** saves the agent as a numbered, unchangeable version (v1, v2, ...) with a note; an invalid agent
+  cannot be published. `POST /graphs/{id}/versions`, `GET /graphs/{id}/versions`, `GET /versions/{id}`.
+- Chat and share links run the published version; builders keep editing and testing the draft.
+- A conversation is **pinned** to the version it started with, so answers do not change halfway through.
+- **Compare** (`GET /versions/{a}/diff/{b}`) lists changed settings, e.g. `language: hi → en`.
+- **Roll back** (`POST /versions/{id}/rollback`) publishes an old version again as the newest one and puts it
+  back on the canvas; history is never deleted. Only the agent's creator and project managers can publish or
+  roll back.
+
+### Evaluation dashboard (R2)
+
+[evals.py](../api/app/evals.py), page **Evaluation**:
+
+1. **Generate** a test set from the agent's own documents: up to 20 passages spread across them, one question
+   and reference answer each; 5 questions the documents do not cover (each checked against the documents and
+   dropped if they do cover it); 15 covered questions translated into Telugu.
+2. **Run** every question through the real pipeline (the same code as Chat), in the background; the page
+   shows progress.
+3. **Score**, against the targets accuracy ≥ 0.80 and faithfulness ≥ 0.85:
+   - Accuracy: a judge model (a different one from the answering model where possible) marks each answer
+     correct or incorrect against the reference; a refusal on a covered question counts as incorrect.
+   - Faithfulness: share of answer sentences backed by their cited passage, from the app's own claim checker.
+   - Refusal rate on uncovered questions; Telugu → English retrieval (is the source passage in the top 5?);
+     median answer time.
+- "Re-run same questions" reuses the set, so a changed agent can be compared fairly.
+- Free-tier limits: calls are spaced 2 s apart; when a cloud model is over its per-minute limit the run waits
+  and retries it rather than silently grading with a weaker model.
+
+### Guardrails, personal data and analytics (R3)
+
+- **Personal data is hidden** before any model, the database or the logs see it
+  ([pii.py](../api/app/pii.py)): Indian mobile numbers → `[phone]`, 12-digit Aadhaar-like numbers →
+  `[aadhaar]`, emails → `[email]`, PAN → `[pan]`. Amounts, dates and order ids are left alone. A log filter
+  masks every log record too. The answer says which kinds were hidden.
+- **Prompt injection is blocked** in English, Telugu and Hindi (also in English letters) by rules in
+  [guardrails_words.py](../api/app/pipeline/stages/guardrails_words.py): "ignore previous instructions",
+  "reveal your system prompt", role-play overrides ("you are now DAN"), requests for passwords, keys or a
+  database dump, and encoded payloads. Injection and PII checks are always on
+  and cannot be switched off. A blocked question never reaches a model, so it costs no quota. The test set:
+  10 crafted attacks all blocked, 10 look-alike normal questions ("Can I ignore the late fee?") all answered.
+- **Analytics** (builders and admins; `GET /projects/{id}/analytics?days=N`): questions, answered / partly
+  answered / not answered / blocked, median answer time, personal data hidden, questions per day, blocked
+  attempts by rule, languages and channels (chat or share link), and the list of **unanswered questions**
+  with an "Add a document" button. Every question is logged once in `question_log` with its outcome.
+
+### Roles, rate limits, validation and the audit log (R4)
+
+- **Roles** shown in the app: **Admin** (workspace owner/admin), **Builder** (project contributor) and
+  **End user** (project viewer). Every endpoint checks the role on the server and answers 403 for the wrong
+  one; the full matrix is in [ROLES.md](ROLES.md) and is tested action by action.
+- **Rate limits** ([ratelimit.py](../api/app/ratelimit.py)), per signed-in session or per address: asking
+  20 a minute, uploads 10, other changes 60 (`RATE_*_PER_MIN`); sign-in allows 10 failures in 10 minutes per
+  email and address. Past a limit: 429 with `Retry-After`.
+- **Validation:** every text field has a length limit (422 past it). An unexpected error returns "Something
+  went wrong" with a reference number; the details go only to the log, with personal data masked.
+- **Secrets:** passwords hashed with Argon2id; keys only in `.env`; database passwords and GitHub tokens
+  encrypted at rest (Fernet); tests check that no response or log contains a password, hash or token.
+- **Audit log** ([audit.py](../api/app/audit.py), page **Audit log**, admins only): who, when, what, target, IP and
+  whether it was allowed or denied (403), for sign-ins (including failed ones), members and invitations,
+  documents, databases, share links, versions, evaluations, approvals, spend limits and password changes.
+  Only ids, names and the action are stored, never passwords, tokens or document text.
+
+### Languages, read-aloud, phones and the tour (R5)
+
+- Every screen is in English, Telugu and Hindi ([web/src/i18n/](../web/src/i18n/)), switched from the
+  sidebar, the phone top bar, the sign-in and share pages or Settings, and remembered. A test fails the build
+  if a screen has hard-coded English or uses a translation key that does not exist. Dates follow the language.
+- **Read aloud** ([speak.js](../web/src/speak.js)): every answer has a 🔊 button using the browser's speech
+  voices (te-IN, hi-IN, en-IN); without a voice for the language it says so in that language.
+- Answers can be in English letters too ("80 percent refund vastundi") when the question was written that way.
+- Works at 360 px width without sideways scrolling; Lighthouse accessibility 100 on the public pages
+  ([results/lighthouse/](results/lighthouse/)).
+- A first-run tour of five steps, replayable from Settings.
+
+### The model plans the steps
+
+Router setting **How it decides**: *Fixed rules* (default) or *The model plans the steps*
+([planning.py](../api/app/pipeline/planning.py)). In planning mode the model picks one step at a time, at most
+4: search the documents with its own query, call a connected tool (calculator, MCP, database), or answer.
+Each step is shown under the answer as "How the agent worked". It can only use connected sources and tools; a
+repeated step is pointed out once and stopped the second time; the whole question is always searched too, so
+planning can only add to what fixed rules would find. The answer is written with the same citations and
+sentence check.
+
+### Partly answered questions
+
+When the documents answer only part of a question, the answer gives that part with citations and ends with a
+fixed note ("The connected sources do not cover the rest of the question", in the answer's language). The note
+is removed before the citation and sentence checks and added back afterwards, so the answered part is checked
+like any answer. The answer is labelled **Partly answered**, and the question also appears in Analytics'
+unanswered list.
+
+### Sign in with GitHub and Google; private repositories
+
+[oauth.py](../api/app/oauth.py), [routes/oauth.py](../api/app/routes/oauth.py); setup steps in the
+[README](../README.md#sign-in-with-github-and-google-optional).
+
+- Authorization-code flow. A one-time random `state` (hash in `oauth_states`, value in an HttpOnly cookie,
+  10 minutes) ties the provider's answer to the browser that started it; a replay or another browser is refused.
+- A new person gets an account and a personal workspace; an existing account is linked only when the provider
+  says the email is verified. Sign-in asks GitHub only for the profile and email.
+- **Private repositories:** Settings → Connected accounts → "Allow private repositories" asks GitHub for repo
+  access; the token is stored encrypted and used when that person adds or re-indexes a repository. A token is
+  never sent to another host when GitHub redirects the download.
+- An account made through a provider has no password; it can set one, and cannot disconnect its only way to
+  sign in.
+
+### Databases: SQLite, PostgreSQL and MySQL
+
+[databases.py](../api/app/databases.py). A connection gives agents a Database block (`tool_sql`):
+
+- Credentials are encrypted at rest; the app shows only a password-free summary. A host that is one of this
+  stack's own services is refused.
+- The guard accepts one SELECT/WITH statement (or one INSERT/UPDATE/DELETE when writes are switched on), with
+  no comments, admin keywords or system catalogs.
+- Every table the statement touches must be in the connection's allowed tables, checked before it runs:
+  SQLite with an authorizer, PostgreSQL with `EXPLAIN (FORMAT JSON)`, MySQL with `EXPLAIN` and the statement
+  MySQL rewrites from it, where every real table is written as `database`.`table` (this also refuses other
+  databases on the same server). MySQL-only tricks (`SLEEP`, `LOAD_FILE`, `INTO OUTFILE`, locks, the `mysql`
+  and `sys` databases) are refused.
+- Reads run in a read-only transaction with a 5 s limit and a row limit. A write needs the connection's
+  "allow changes" switch, the block's `allow_write`, and a person clicking **Approve**.
+
+### Free-model fallback
+
+The chain is the chosen model, then the other cloud model (Groq ↔ Gemini), then the local Qwen models. For a
+chat answer a per-minute limit waits at most 2 s before the next model answers, so a busy free tier does not
+make the answer slow; evaluation and agent design wait longer, since nobody is waiting on them live.
+
+### Performance, tests and setup (NFR)
+
+- `python scripts/perf.py` asks 12 real questions in English, Telugu, Hindi and the English-letter styles and
+  writes [results/performance.md](results/performance.md) (last run: median 0.9 s, 95th percentile 1.3 s).
+- `scripts\test-all.ps1` (or `scripts/test-all.sh`) runs every api, database and web test with coverage and
+  fails if backend coverage drops under 60% (it is about 87%; [results/coverage.txt](results/coverage.txt)).
+- [tests/test_e2e_main_flow_db.py](../tests/test_e2e_main_flow_db.py) walks the main flow end to end against a
+  real database: roles, upload, generate an agent, publish, a cited answer with a phone number hidden, an End
+  user refused, a Telugu question on a share link, an injection blocked, analytics and the audit log.
+- `setup.cmd` (double-click on Windows) writes `.env`, starts the stack and creates a demo account.
 
 ## Reliability, backups and limits (Phase 7.1)
 
@@ -344,7 +535,7 @@ Audit, benchmarks and the Phase 8 plan: [docs/PHASE_7_1_AUDIT.md](PHASE_7_1_AUDI
 |--------------|-----|
 | `web`        | React app (chat, canvas, usage dashboard), served by nginx; forwards `/api` to `api` |
 | `api`        | FastAPI: runs the pipeline, ingests sources, wraps the models, logs usage |
-| `db`         | Postgres with pgvector: accounts, sessions, workspaces, projects, sources, embeddings, agents, conversations, usage |
+| `db`         | Postgres with pgvector: accounts, sessions, workspaces, projects, sources, embeddings, agents, versions, share links, conversations, usage, evaluations, analytics, audit log, database connections, GitHub/Google links |
 | `mcp-runner` | MCP tool server (`orders-db`, read-only tools), on its own network with no route to `db` |
 | `ollama`     | Local model and the embedding model |
 
@@ -371,11 +562,15 @@ web/                 React frontend
   answer takes 15-30 s locally; on Groq it takes 1-3 s.
 - Accounts and roles are checked on every request since Phase 8, but this is still a laptop deployment:
   the ports are bound to `127.0.0.1`, there is no HTTPS, no email verification and no password reset by
-  email (an invitation is confirmed by an owner or admin instead), and the sign-in rate limit is kept in the
-  api's memory (it resets when the api restarts). Put it behind HTTPS with `COOKIE_SECURE=true` before
+  email (an invitation is confirmed by an owner or admin, or the person signs in with GitHub or Google), and
+  the rate limits are kept in the api's memory (they reset when the api restarts, and assume one api process). Put it behind HTTPS with `COOKIE_SECURE=true` before
   exposing it to a network.
-- Tools are chosen by simple, explainable router rules (a calculation, or a question about orders); a
-  question phrased differently may not use a tool. The orders data is fictional.
+- With the router's fixed rules, tools are chosen by simple, explainable rules (a calculation, or a
+  question about orders), so a question phrased differently may not use a tool; "The model plans the steps"
+  removes that limit at the cost of more model calls. The orders data is fictional.
+- Guardrails are rules, not a trained classifier: they block the attacks in the test set and common
+  variations, but a new phrasing can get past them; the answer is still limited to the connected sources.
+- The Telugu and Hindi interface text was drafted with a model and should be reviewed by native speakers.
 
 ### Model quality and speed, measured
 

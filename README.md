@@ -83,23 +83,27 @@ flowchart LR
   visitor["Visitor with a share link<br/>or website widget"] --> web
   subgraph docker["docker compose up (one laptop or server)"]
     web["web: React + React Flow<br/>served by nginx :3000"] -->|/api| api
-    api["api: FastAPI :8000<br/>auth, roles, rate limits, audit"] --> pipe
+    api["api: FastAPI :8000<br/>auth, roles, rate limits, audit,<br/>versions, share links, evaluation, analytics"] --> pipe
     subgraph pipe["Agent pipeline (every question)"]
       direction LR
-      i["Input<br/>language"] --> g["Guardrails<br/>mask PII, block injection"] --> r["Router"] --> a["Agent<br/>search + tools + model"] --> o["Output<br/>check citations"]
+      i["Input<br/>language"] --> g["Guardrails<br/>mask PII, block injection"] --> r["Router<br/>rules, or the model plans"] --> a["Agent<br/>search + tools + SQL + model"] --> o["Output<br/>check citations"]
     end
     api --> db[("db: Postgres 16 + pgvector<br/>users, projects, agents, versions,<br/>chunks + vectors, analytics, audit")]
     a --> ollama["ollama<br/>bge-m3 embeddings, local Qwen"]
     a --> mcp["mcp-runner<br/>orders tool (approval for writes)"]
   end
   a -->|"free tier, with fallback"| cloud["Groq GPT-OSS 120B<br/>Gemini 2.5 Flash"]
+  a -->|"read-only by default,<br/>writes need Approve"| extdb[("Your databases<br/>SQLite, PostgreSQL, MySQL")]
+  api -->|"sign in, private repos"| oauth["GitHub / Google"]
+  api -->|"download"| repos["Docs pages,<br/>GitHub repositories"]
 ```
 
 A question goes through the five stages: the input stage detects the language (including Telugu and Hindi in
 English letters), guardrails hide personal data and stop prompt injection before any model sees the question,
 the router decides whether to search the documents or use a tool, the agent searches pgvector with multilingual
 bge-m3 embeddings and asks the model (Groq first, then Gemini, then local Qwen), and the output stage keeps only
-sentences their cited passage supports. Details: [docs/TECHNICAL_DETAILS.md](docs/TECHNICAL_DETAILS.md).
+sentences their cited passage supports (or answers only the part the documents cover). Details, including how
+each Phase-2 feature works: [docs/TECHNICAL_DETAILS.md](docs/TECHNICAL_DETAILS.md#phase-2-hackathon-additions).
 
 ## Run it (Windows)
 
