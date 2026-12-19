@@ -792,3 +792,19 @@ details.event-log[open] > summary::before { content: "▾ "; }
   .share-copy { flex-wrap: wrap; }
   .share-composer select { max-width: 84px; }
 }
+
+/* Task 3: evaluation dashboard */
+.eval-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.eval-metric { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; }
+.eval-metric.ok { border-color: var(--ok); }
+.eval-metric.err { border-color: var(--err); }
+.eval-value { font-size: 30px; line-height: 1.1; }
+.eval-progress { display: flex; flex-direction: column; gap: 8px; }
+.eval-bar { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
+.eval-bar span { display: block; height: 100%; background: var(--accent); transition: width .4s; }
+.eval-table { width: 100%; border-collapse: collapse; }
+.eval-table th, .eval-table td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.eval-table td:first-child { min-width: 220px; }
+.eval-table td > div { margin-top: 3px; }
+.eval-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.eval-history .on { font-weight: 700; }
