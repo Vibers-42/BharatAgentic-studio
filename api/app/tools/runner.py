@@ -72,11 +72,23 @@ def _mcp_kw(server: str, project_id: int | None) -> dict:
     return {"project_id": project_id} if mcp_client.is_project_server(server) else {}
 
 
+APPROVAL_RULES = ("default", "always", "never")
+
+
+def approval_rule(node: Node) -> str:
+    """The tool block's approval rule. It can only make a tool stricter, never skip the approval of a change:
+    default = ask only before a change; always = ask before every use; never = the tool is blocked."""
+    rule = node.config.get("approval", "default")
+    return rule if rule in APPROVAL_RULES else "default"
+
+
 def describe(nodes: list[Node], project_id: int | None = None) -> list[dict]:
     """What each connected tool can do, for the planner prompt. MCP servers are asked for their tool list;
-    an unreachable server is reported instead of failing the question."""
+    an unreachable server is reported instead of failing the question. Blocked tools are not offered."""
     out = []
     for node in nodes:
+        if approval_rule(node) == "never":
+            continue
         if node.type == "tool_calculator":
             out.append({"node_id": node.id, "tool": "calculator", "args": {"expression": "string"},
                         "description": "Exact arithmetic on numbers, e.g. '1200 * 80%' or '(300 + 3500) / 2'."})
@@ -118,6 +130,8 @@ def run(call: ToolCall, connected: dict[str, Node], project_id: int | None = Non
         node = connected.get(call.node_id)
         if node is None:
             raise PermissionError(f"Tool node '{call.node_id}' is not connected to the agent, so it cannot run.")
+        if approval_rule(node) == "never":
+            raise PermissionError(f"The tool block '{node.id}' is blocked by its approval rule.")
         if node.type == "tool_calculator":
             if call.tool != "calculator":
                 raise PermissionError(f"Node '{node.id}' is a calculator; it has no tool '{call.tool}'.")
