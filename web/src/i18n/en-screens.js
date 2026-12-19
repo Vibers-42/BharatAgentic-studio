@@ -158,7 +158,6 @@ export default {
     removeAsk: "Remove the database \"{name}\"? Agents that use it stop working until another database is picked.",
     fileDeleted: "The uploaded file is deleted.", notTouched: "The database itself is not touched.",
     removing: "Removing {name}", removed: "Removed {name}.", uploading: "Uploading {name}",
-    approval: "Approval", approvalHint: "Changes always wait for a person to approve them. You can make this tool stricter, never looser.", approvalDefault: "Ask only before a change (default)", approvalAlways: "Ask before every use", approvalNever: "Blocked: the agent cannot use it",
     connected: "{name} is connected: {n} tables.", connectedList: "{name} is connected: {list}.", title: "Databases",
     intro: "Live records agents can query with SQL, next to your documents. Read-only unless you allow changes; every change needs approval.",
     addingDemo: "Adding the demo clinic database", addDemo: "Add demo clinic database", uploadSqlite: "Upload SQLite",
@@ -256,6 +255,7 @@ export default {
     btnHint: "Publish this agent and see its version history", saveAgentFirst: "Save the agent first",
   },
   config: {
+    approval: "Approval", approvalHint: "Changes always wait for a person to approve them. You can make this tool stricter, never looser.", approvalDefault: "Ask only before a change (default)", approvalAlways: "Ask before every use", approvalNever: "Blocked: the agent cannot use it",
     httpBase: "Base address", httpBaseHint: "The agent can only call paths under this public address.", httpName: "Name", httpPost: "Allow POST (with approval)", httpPostHint: "Each POST waits for a person to click Approve.",
     everyCallAsks: "every call needs approval",
     mcpDown: "MCP runner unavailable", writesAsk: "changes data · asks you first", writesOff: "changes data · off",
