@@ -32,7 +32,7 @@ class LoginRequest(BaseModel):
 
 
 class PasswordRequest(BaseModel):
-    current_password: Annotated[str, Field(max_length=200)]
+    current_password: Annotated[str, Field(max_length=200)] = ""
     new_password: Annotated[str, Field(max_length=200)]
     confirm_password: Annotated[str, Field(max_length=200)]
 
@@ -56,19 +56,10 @@ def me_payload(user: User) -> dict:
             "csrf_token": user.csrf, "workspaces": workspaces(user.id)}
 
 
-@router.post("/register", status_code=201)
-def register(req: RegisterRequest, request: Request, response: Response):
-    name, email = req.full_name.strip(), normalize_email(req.email)
-    if not 1 <= len(name) <= 100:
-        raise HTTPException(422, "Enter your full name (up to 100 characters).")
-    if not EMAIL.match(email):
-        raise HTTPException(422, "Enter a valid email address.")
-    if req.password != req.confirm_password:
-        raise HTTPException(422, "The two passwords do not match.")
-    problem = check_password_rules(req.password)
-    if problem:
-        raise HTTPException(422, f"Choose a stronger password: {problem}")
-    pw_hash = hash_password(req.password)
+def create_account(name: str, email: str, pw_hash: str | None = None) -> int:
+    """A new active account with its private personal workspace and a first project. pw_hash is None for an
+    account that signs in with GitHub or Google only. 409 if the email is taken."""
+    name, email = (name.strip() or email.split("@")[0])[:100], normalize_email(email)
     with get_conn() as conn:
         if conn.execute("SELECT 1 FROM users WHERE lower(email) = %s", (email,)).fetchone():
             raise HTTPException(409, "An account with this email already exists. Sign in instead.")
@@ -86,6 +77,22 @@ def register(req: RegisterRequest, request: Request, response: Response):
         conn.execute("INSERT INTO org_members (org_id, user_id, role) VALUES (%s, %s, 'owner')", (org, uid))
         conn.execute("INSERT INTO projects (org_id, name, description, created_by) VALUES (%s, 'My first project', "
                      "'Your private project. Add documents and ask questions.', %s)", (org, uid))
+    return uid
+
+
+@router.post("/register", status_code=201)
+def register(req: RegisterRequest, request: Request, response: Response):
+    name, email = req.full_name.strip(), normalize_email(req.email)
+    if not 1 <= len(name) <= 100:
+        raise HTTPException(422, "Enter your full name (up to 100 characters).")
+    if not EMAIL.match(email):
+        raise HTTPException(422, "Enter a valid email address.")
+    if req.password != req.confirm_password:
+        raise HTTPException(422, "The two passwords do not match.")
+    problem = check_password_rules(req.password)
+    if problem:
+        raise HTTPException(422, f"Choose a stronger password: {problem}")
+    uid = create_account(name, email, hash_password(req.password))
     token, _ = create_session(uid, request.headers.get("user-agent"))
     set_session_cookie(response, token)
     return me_payload(user_from_token(token))
@@ -129,10 +136,11 @@ def me(user: User = Depends(current_user)):
 
 @router.post("/password")
 def change_password(req: PasswordRequest, request: Request, response: Response, user: User = Depends(current_user)):
-    """Change the password; every other session of this account is signed out."""
+    """Change the password (or set a first one, for an account made with GitHub or Google); every other session
+    of this account is signed out."""
     with get_conn() as conn:
         stored = conn.execute("SELECT password_hash FROM users WHERE id = %s", (user.id,)).fetchone()[0]
-    if not verify_password(stored, req.current_password):
+    if stored is not None and not verify_password(stored, req.current_password):
         raise HTTPException(403, "The current password is wrong.")
     if req.new_password != req.confirm_password:
         raise HTTPException(422, "The two passwords do not match.")

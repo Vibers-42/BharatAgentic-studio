@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from .. import knowledge
+from .. import knowledge, oauth
 from ..access import require_project, require_source
 from ..auth import User, current_user
 from ..config import settings
@@ -63,9 +63,9 @@ def add_repo(project_id: int, req: LinkRequest, user: User = Depends(current_use
     require_project(user, project_id, "contribute")
     url = req.url.strip()
     if not url.lower().startswith("https://github.com/"):
-        raise HTTPException(400, "Enter a public GitHub repository, like https://github.com/owner/repo.")
+        raise HTTPException(400, "Enter a GitHub repository, like https://github.com/owner/repo.")
     sid = knowledge.create_source(project_id, user.id, "repo", url, url=url)
-    return knowledge.ingest_link(sid, project_id, "repo", url)
+    return knowledge.ingest_link(sid, project_id, "repo", url, oauth.github_token(user.id))
 
 
 @router.get("/sources/{source_id}")
@@ -77,7 +77,7 @@ def get_source(source_id: int, user: User = Depends(current_user)):
 @router.post("/sources/{source_id}/reindex")
 def reindex(source_id: int, user: User = Depends(current_user)):
     require_source(user, source_id, "manage")
-    return knowledge.reindex(knowledge.get_source(source_id))
+    return knowledge.reindex(knowledge.get_source(source_id), oauth.github_token(user.id))
 
 
 @router.post("/sources/{source_id}/file")

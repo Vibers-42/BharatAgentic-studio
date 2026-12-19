@@ -21,6 +21,30 @@ function AuthFrame({ title, subtitle, children, themeButton }) {
   );
 }
 
+// Sign in with GitHub / Google: a button appears only for a provider the server has keys for. The provider sends
+// the person back to the api, which sets the session cookie and returns to the app (or adds ?oauth_error=<code>).
+export function oauthError() {
+  const code = new URLSearchParams(window.location.search).get("oauth_error");
+  if (code) window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+  if (!code) return "";
+  const key = `auth.oauthErr.${code}`;
+  const text = t(key);
+  return text === key ? t("auth.oauthErr.failed") : text;
+}
+
+function ProviderButtons() {
+  const [on, setOn] = useState({});
+  useEffect(() => { api("/auth/oauth/providers").then(setOn).catch(() => setOn({})); }, []);
+  if (!on.github && !on.google) return null;
+  return (
+    <div className="stack oauth-buttons">
+      {on.github && <a className="btn oauth-btn" href="/api/auth/oauth/github/start"><Icon name="repo" size={16} /> {t("auth.withGithub")}</a>}
+      {on.google && <a className="btn oauth-btn" href="/api/auth/oauth/google/start"><span className="g-mark" aria-hidden="true">G</span> {t("auth.withGoogle")}</a>}
+      <p className="or-line muted small"><span>{t("auth.orEmail")}</span></p>
+    </div>
+  );
+}
+
 function Field({ label, ...props }) {
   return <label className="field"><span className="field-label">{label}</span><input {...props} /></label>;
 }
@@ -28,7 +52,7 @@ function Field({ label, ...props }) {
 export function Login({ onSignedIn, themeButton, after }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(oauthError);
   const [busy, setBusy] = useState(false);
   async function submit(e) {
     e.preventDefault();
@@ -41,6 +65,7 @@ export function Login({ onSignedIn, themeButton, after }) {
   }
   return (
     <AuthFrame title={t("common.signIn")} subtitle={t("auth.welcome")} themeButton={themeButton}>
+      {!after && <ProviderButtons />}
       <form className="stack form" onSubmit={submit}>
         <Field label={t("auth.email")} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
         <Field label={t("auth.password")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
@@ -70,6 +95,7 @@ export function Register({ onSignedIn, themeButton, after, presetEmail = "" }) {
   }
   return (
     <AuthFrame title={t("auth.registerTitle")} subtitle={t("auth.registerSub")} themeButton={themeButton}>
+      {!after && <ProviderButtons />}
       <form className="stack form" onSubmit={submit}>
         <Field label={t("auth.fullName")} autoComplete="name" value={form.full_name} onChange={set("full_name")} required maxLength={100} autoFocus />
         <Field label={t("auth.email")} type="email" autoComplete="email" value={form.email} onChange={set("email")} required />

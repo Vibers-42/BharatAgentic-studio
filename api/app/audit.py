@@ -44,6 +44,7 @@ ACTIONS = {
     ("POST", "/versions/{version_id}/rollback"): "version.rolled_back",
     ("POST", "/graphs/{graph_id}/evals"): "evaluation.started",
     ("POST", "/auth/password"): "auth.password_changed",
+    ("DELETE", "/auth/oauth/{provider}"): "auth.provider_disconnected",
 }
 
 

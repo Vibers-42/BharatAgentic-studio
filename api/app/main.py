@@ -20,6 +20,7 @@ from .routes import evals as evals_routes  # Task 3
 from .routes import analytics as analytics_routes  # Task 4
 from .pii import install_log_masking  # Task 4
 from .routes import audit as audit_routes  # Task 5
+from .routes import oauth as oauth_routes  # sign in with GitHub / Google
 from .audit import AuditMiddleware  # Task 5
 from .ratelimit import RateLimitMiddleware  # Task 5
 
@@ -69,6 +70,7 @@ async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
 
 app.include_router(health.router)          # /health is public; /status needs a session (see health.py)
 app.include_router(auth.router)
+app.include_router(oauth_routes.router)  # sign in with GitHub / Google
 app.include_router(orgs.router)
 app.include_router(projects.router)
 app.include_router(sources.router)

@@ -170,14 +170,14 @@ def ingest_file(source_id: int, project_id: int, file_name: str, data: bytes) ->
     return result
 
 
-def ingest_link(source_id: int, project_id: int, kind: str, url: str) -> dict:
+def ingest_link(source_id: int, project_id: int, kind: str, url: str, token: str | None = None) -> dict:
     def work():
         if kind == "repo":
             holder = {}
 
             def hook(conn, count):
                 _ready_hook(source_id)(conn, count)
-            r = ingest_repo(chunk_source_id(source_id), url, scope_of(project_id), source_id, hook)
+            r = ingest_repo(chunk_source_id(source_id), url, scope_of(project_id), source_id, hook, token)
             holder.update(r)
             name = r.get("repo", url)
             _set(source_id, title=name, revision=name.split("@", 1)[1] if "@" in name else None, url=url)
@@ -187,9 +187,10 @@ def ingest_link(source_id: int, project_id: int, kind: str, url: str) -> dict:
     return _run(source_id, work)
 
 
-def reindex(source: dict) -> dict:
+def reindex(source: dict, token: str | None = None) -> dict:
+    """token: the GitHub token of the person re-indexing, so a private repository can be read again."""
     if source["kind"] in ("url", "repo"):
-        return ingest_link(source["id"], source["project_id"], source["kind"], source["url"])
+        return ingest_link(source["id"], source["project_id"], source["kind"], source["url"], token)
     if not source.get("storage_path"):
         raise HTTPException(400, "This source has no stored file to read again; upload the file again.")
     path = _resolve(source["storage_path"])

@@ -78,7 +78,7 @@ export default function Knowledge({ project, reloadProjects }) {
               <button type="button" role="radio" aria-checked={linkKind === "repo"} className={linkKind === "repo" ? "on" : ""} onClick={() => setLinkKind("repo")}>{t("knowledge.repo")}</button>
             </div>
             <input value={link} onChange={(e) => setLink(e.target.value)} disabled={!!busy} inputMode="url" aria-label={linkKind === "repo" ? t("knowledge.repoAddress") : t("knowledge.docsAddress")}
-              placeholder={linkKind === "repo" ? "https://github.com/owner/repo (public)" : "https://docs.example.com/page"} />
+              placeholder={linkKind === "repo" ? "https://github.com/owner/repo" : "https://docs.example.com/page"} />
             <button className="btn" disabled={!!busy || !link.trim()}>{linkKind === "repo" ? t("knowledge.download") : t("knowledge.fetch")}</button>
             <span className="field-hint">{linkKind === "repo" ? t("knowledge.repoHint") : t("knowledge.urlHint")}</span>
           </form>
