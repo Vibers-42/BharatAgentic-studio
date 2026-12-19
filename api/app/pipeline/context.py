@@ -31,6 +31,7 @@ class RunContext:
     masked: list = field(default_factory=list)  # Task 4: kinds of personal data hidden ("phone", "aadhaar")
     route: str = ""                         # router: "search", "tool" or "direct"
     about_app: bool = False                 # router: the question is about BharatAgent Studio itself
+    plan_options: dict = field(default_factory=dict)  # router "plan": {"max_steps", "subagents"}
     sources: list[Node] = field(default_factory=list)  # agent: sources drawn into the agent
     tools: list[Node] = field(default_factory=list)    # agent: tools drawn into the agent
     model_key: str = ""                     # agent: model asked for (gemini / groq / local)

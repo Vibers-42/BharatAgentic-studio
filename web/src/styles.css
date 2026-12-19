@@ -879,3 +879,4 @@ html, body { overflow-x: hidden; }
 .linked-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; min-width: 90px; }
 .linked-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
 .token-once { display: block; overflow-wrap: anywhere; padding: 8px; border-radius: 6px; background: var(--surface-2, rgba(127,127,127,.12)); user-select: all; }
+.agent-steps li.sub-step { margin-left: 22px; border-style: dashed; }

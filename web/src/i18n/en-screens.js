@@ -208,6 +208,7 @@ export default {
     addHint: "Add {name} (click, or drag onto the canvas)",
   },
   runlog: {
+    delegate: "hand \"{task}\" to a subagent",
     chose: "{name} chose “{route}”: {why}", searched: "{name} done · searched {list} · {n} relevant chunk(s)",
     blocked: "{name} blocked: {reason}", refused: "question refused", step: "step {n}",
     search: "search \"{q}\" → {n} passages", use: "use {tool}", called: "{node} called {call}",
@@ -255,6 +256,7 @@ export default {
     btnHint: "Publish this agent and see its version history", saveAgentFirst: "Save the agent first",
   },
   config: {
+    maxSteps: "Steps", maxStepsHint: "The most searches, tool calls and hand-offs before the answer is written.", subagents: "Subagents", subagentsHint: "The model may hand up to 2 parts of a question to subagents (3 steps each). More model calls, same citations.",
     httpBase: "Base address", httpBaseHint: "The agent can only call paths under this public address.", httpName: "Name", httpPost: "Allow POST (with approval)", httpPostHint: "Each POST waits for a person to click Approve.",
     everyCallAsks: "every call needs approval",
     mcpDown: "MCP runner unavailable", writesAsk: "changes data · asks you first", writesOff: "changes data · off",

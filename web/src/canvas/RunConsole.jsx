@@ -23,7 +23,7 @@ function describe(ev) {
       if (ev.status === "blocked") return t("runlog.blocked", { name, reason: ev.detail?.reason || t("runlog.refused") });
       return `${name} · ${statusWord(ev.status)}${ev.ms !== undefined && ev.status !== "running" ? ` · ${secs(ev.ms)}` : ""}`;
     }
-    case "agent_step": return `${t("runlog.step", { n: ev.step })}: ${ev.action === "search" ? t("runlog.search", { q: ev.query, n: ev.passages ?? 0 }) : ev.action === "tool" ? t("runlog.use", { tool: ev.tool }) : t("answer.stepAnswer")}${ev.thought ? ` (${ev.thought})` : ""}`;
+    case "agent_step": return `${t("runlog.step", { n: ev.step })}: ${ev.action === "search" ? t("runlog.search", { q: ev.query, n: ev.passages ?? 0 }) : ev.action === "tool" ? t("runlog.use", { tool: ev.tool }) : ev.action === "delegate" ? t("runlog.delegate", { task: ev.task }) : t("answer.stepAnswer")}${ev.thought ? ` (${ev.thought})` : ""}`;
     case "tool_call": return t("runlog.called", { node: ev.node_id, call: `${ev.tool}(${JSON.stringify(ev.args)})` });
     case "tool_result": return ev.ok ? t("runlog.returned", { node: ev.node_id, out: ev.output.length > 90 ? `${ev.output.slice(0, 90)}…` : ev.output }) : t("runlog.failed", { node: ev.node_id, error: ev.error });
     case "fallback": return t("runlog.fallback", { from: ev.from, code: ev.code, to: ev.to });
