@@ -52,6 +52,25 @@ def add_file(project_id: int, file: UploadFile = File(...), background: bool = F
     return knowledge.ingest_file(sid, project_id, name, data)
 
 
+class TextRequest(BaseModel):
+    title: Annotated[str, Field(min_length=1, max_length=120)]
+    text: Annotated[str, Field(min_length=1, max_length=200_000)]
+
+
+@router.post("/projects/{project_id}/sources/text", status_code=201)
+def add_text(project_id: int, req: TextRequest, background: bool = False, user: User = Depends(current_user)):
+    """Pasted text becomes a .txt source (kept as a file, so it can be downloaded, replaced and re-indexed)."""
+    require_project(user, project_id, "contribute")
+    base = knowledge.safe_file_name(req.title.strip()).rsplit(".", 1)[0] or "Pasted text"
+    name, data = f"{base}.txt", req.text.strip().encode("utf-8")
+    if not data:
+        raise HTTPException(400, "The text is empty.")
+    sid = knowledge.create_source(project_id, user.id, "text", name, original_name=name)
+    if background:
+        return JSONResponse(jsonable_encoder(knowledge.in_background(sid, knowledge.ingest_file, project_id, name, data)), 202)
+    return knowledge.ingest_file(sid, project_id, name, data)
+
+
 @router.post("/projects/{project_id}/sources/url", status_code=201)
 def add_url(project_id: int, req: LinkRequest, background: bool = False, user: User = Depends(current_user)):
     require_project(user, project_id, "contribute")
