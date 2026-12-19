@@ -209,6 +209,7 @@ export default {
     addHint: "{name} जोड़ें (क्लिक करें, या कैनवास पर खींचें)",
   },
   runlog: {
+    delegate: "\"{task}\" सबएजेंट को सौंपें",
     chose: "{name} ने “{route}” चुना: {why}", searched: "{name} पूरा · खोजा {list} · {n} प्रासंगिक अंश",
     blocked: "{name} ने रोका: {reason}", refused: "सवाल मना किया गया", step: "चरण {n}",
     search: "\"{q}\" खोजें → {n} अंश", use: "{tool} इस्तेमाल करें", called: "{node} ने बुलाया {call}",
@@ -256,6 +257,7 @@ export default {
     btnHint: "यह एजेंट प्रकाशित करें और उसका संस्करण इतिहास देखें", saveAgentFirst: "पहले एजेंट सेव करें",
   },
   config: {
+    maxSteps: "चरण", maxStepsHint: "जवाब लिखने से पहले अधिकतम खोज, टूल कॉल और सौंपना।", subagents: "सबएजेंट", subagentsHint: "मॉडल एक सवाल के 2 हिस्से तक सबएजेंट को सौंप सकता है (हर एक 3 चरण)। ज़्यादा मॉडल कॉल, वही उद्धरण।",
     httpBase: "बेस पता", httpBaseHint: "एजेंट सिर्फ़ इस सार्वजनिक पते के तहत के पाथ बुला सकता है।", httpName: "नाम", httpPost: "POST की अनुमति (मंज़ूरी से)", httpPostHint: "हर POST किसी व्यक्ति के Approve दबाने तक रुकता है।",
     everyCallAsks: "हर कॉल के लिए मंज़ूरी चाहिए",
     mcpDown: "MCP रनर उपलब्ध नहीं", writesAsk: "डेटा बदलता है · पहले आपसे पूछता है", writesOff: "डेटा बदलता है · बंद",

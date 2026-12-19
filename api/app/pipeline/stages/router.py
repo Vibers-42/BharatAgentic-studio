@@ -126,8 +126,12 @@ def run(ctx: RunContext, node: Node, graph: Graph, agent: Node) -> dict:
         ctx.route, why = "direct", "greeting or thanks"
     elif planned and about != "you":
         # Model-driven agent: no fixed rules; the model plans its own searches and tool calls (bounded steps).
-        from ..planning import MAX_STEPS
-        ctx.route, why = "plan", f"the model plans the steps itself (at most {MAX_STEPS} searches or tool calls)"
+        from ..planning import MAX_STEPS, STEP_CHOICES
+        steps = node.config.get("max_steps") if node.config.get("max_steps") in STEP_CHOICES else MAX_STEPS
+        subagents = node.config.get("subagents") is True
+        ctx.plan_options = {"max_steps": steps, "subagents": subagents}
+        ctx.route, why = "plan", (f"the model plans the steps itself (at most {steps} steps"
+                                  + (", and it may hand parts of the question to subagents)" if subagents else ")"))
     elif about == "you" or (about == "name" and not sources):
         ctx.route, why = "direct", "the question is about BharatAgent Studio itself"
     elif dates and asks_date(ctx.question):

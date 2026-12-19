@@ -178,7 +178,6 @@ def _plan(ctx: RunContext, node: Node) -> Iterator[dict]:
         ctx.warnings.append(f"Tool {unavailable['node_id']} is unavailable: {unavailable['error']}")
     documents = planning.document_names(ctx.sources)
     evidence: dict[int, Chunk] = {}
-    findings: list[str] = []
     done: set[str] = set()
     question = _with_history(ctx)
 
@@ -188,6 +187,8 @@ def _plan(ctx: RunContext, node: Node) -> Iterator[dict]:
             entry["query"] = step.query
         if step.action == "tool":
             entry.update(node_id=step.node_id, tool=step.tool, args=step.args)
+        if step.action == "delegate":
+            entry["task"] = step.task
         ctx.plan_steps.append(entry)
         return {"type": "agent_step", "stage": "agent", "node_id": node.id, **entry}
 
@@ -204,53 +205,88 @@ def _plan(ctx: RunContext, node: Node) -> Iterator[dict]:
                           for c in relevant[:3])
         return new, f'Search "{query}": {shown}'
 
-    stop_reason, repeats = "turn_limit", 0
-    for number in range(1, planning.MAX_STEPS + 1):
-        step_prompt = planning.prompt(question, documents, offered, findings, planning.MAX_STEPS - number + 1)
-        # A reasoning model sometimes replies with no text at all: ask once more before giving up on planning.
-        for _attempt in range(planning.STEP_ATTEMPTS):
-            text = yield from _generate(ctx, node, planning.SYSTEM, step_prompt, "plan_step", stream_text=False)
-            step, problem = planning.parse(text, offered)
-            if not planning.unreadable(problem):
+    opts = ctx.plan_options or {}
+    max_steps = opts.get("max_steps") or planning.MAX_STEPS
+    delegate_on = opts.get("subagents") is True
+    subagents_used = 0
+
+    def loop(task: str, limit: int, sub: int = 0):
+        """One plan: the main agent's (sub=0) or a subagent's (sub=1, 2). Returns (stop reason, its findings)."""
+        nonlocal subagents_used
+        notes: list[str] = []
+        seen: set[str] = set()
+        stop, repeats = "turn_limit", 0
+        can_delegate = delegate_on and sub == 0
+        system = planning.system(delegate=can_delegate, subagent=sub > 0)
+        for number in range(1, limit + 1):
+            label = "Task" if sub else "Question"
+            step_prompt = planning.prompt(task, documents, offered, notes, limit - number + 1, label)
+            if can_delegate:
+                step_prompt = step_prompt.replace("\n\nJSON:", f"\nSubagents left: {planning.MAX_SUBAGENTS - subagents_used}\n\nJSON:")
+            # A reasoning model sometimes replies with no text at all: ask once more before giving up on planning.
+            for _attempt in range(planning.STEP_ATTEMPTS):
+                text = yield from _generate(ctx, node, system, step_prompt, "plan_step", stream_text=False)
+                step, problem = planning.parse(text, offered, delegate=can_delegate)
+                if not planning.unreadable(problem):
+                    break
+            if problem:
+                ctx.warnings.append(f"{'Subagent ' + str(sub) + ' step' if sub else 'Step'} {number}: {problem}")
+                stop = "unreadable"
                 break
-        if problem:
-            ctx.warnings.append(f"Step {number}: {problem}")
-            stop_reason = "unreadable"
-            break
-        if step.action == "answer":
-            yield record(step, number, "")
-            stop_reason = "answer"
-            break
-        if step.key() in done:
-            # First repeat: tell the model and let it choose something else; a second repeat ends the planning.
-            repeats += 1
-            if repeats > 1:
-                yield record(step, number, "Already done; stopped to avoid a loop.", repeated=True)
-                stop_reason = "repeated"
+            tag = {"sub": sub} if sub else {}
+            n = f"{sub_parent[sub]}.{number}" if sub else number
+            if step.action == "answer":
+                yield record(step, n, "", **tag)
+                stop = "answer"
                 break
-            found = (f'You already did this step ({step.action} "{step.query or step.tool}"). Do not repeat it: '
-                     "search for another part of the question, use a tool, or answer.")
-            findings.append(found)
-            yield record(step, number, found, repeated=True)
-            continue
-        done.add(step.key())
-        if step.action == "search":
-            if not searchable:
-                found = "No documents are connected to this agent."
-                new = []
+            if step.key() in seen or (step.key() in done and step.action != "delegate"):
+                # First repeat: tell the model and let it choose something else; a second repeat ends the plan.
+                repeats += 1
+                if repeats > 1:
+                    yield record(step, n, "Already done; stopped to avoid a loop.", repeated=True, **tag)
+                    stop = "repeated"
+                    break
+                found = (f'You already did this step ({step.action} "{step.query or step.task or step.tool}"). Do not '
+                         "repeat it: search for another part of the question, use a tool, or answer.")
+                notes.append(found)
+                yield record(step, n, found, repeated=True, **tag)
+                continue
+            seen.add(step.key())
+            done.add(step.key())
+            if step.action == "delegate":
+                if subagents_used >= planning.MAX_SUBAGENTS:
+                    found = "No subagents left: work on this part yourself or answer."
+                    notes.append(found)
+                    yield record(step, n, found, **tag)
+                    continue
+                subagents_used += 1
+                sub_parent[subagents_used] = number
+                yield record(step, n, "", subagent=subagents_used)
+                sub_stop, sub_notes = yield from loop(step.task, planning.SUB_STEPS, subagents_used)
+                report = (f'Subagent {subagents_used} on "{step.task}" ({sub_stop}): '
+                          + (" | ".join(sub_notes) if sub_notes else "found nothing."))
+                notes.append(report[:planning.MAX_FINDING_CHARS])
+                continue
+            if step.action == "search":
+                if not searchable:
+                    found, new = "No documents are connected to this agent.", []
+                else:
+                    new, found = search(step.query)
+                notes.append(found)
+                yield record(step, n, found, passages=len(new), **tag)
             else:
-                new, found = search(step.query)
-            findings.append(found)
-            yield record(step, number, found, passages=len(new))  # new passages this search added
-        else:
-            from ...tools.runner import ToolCall
-            chunk_id = min([c for c in evidence if c < 0], default=0) - 1
-            chunk = yield from _run_call(ctx, ToolCall(step.node_id, step.tool, step.args), offered, chunk_id)
-            if chunk:
-                evidence[chunk.id] = chunk
-            found = f"Tool {step.tool}: " + (chunk.content if chunk else f"failed: {ctx.tool_calls[-1].get('error')}")
-            findings.append(found)
-            yield record(step, number, found)
+                from ...tools.runner import ToolCall
+                chunk_id = min([c for c in evidence if c < 0], default=0) - 1
+                chunk = yield from _run_call(ctx, ToolCall(step.node_id, step.tool, step.args), offered, chunk_id)
+                if chunk:
+                    evidence[chunk.id] = chunk
+                found = f"Tool {step.tool}: " + (chunk.content if chunk else f"failed: {ctx.tool_calls[-1].get('error')}")
+                notes.append(found)
+                yield record(step, n, found, **tag)
+        return stop, notes
+
+    sub_parent: dict[int, int] = {}
+    stop_reason, findings = yield from loop(question, max_steps)
 
     # Safety net: the whole question is always searched too (one embedding search, no model call), so planning only
     # adds to what the fixed router would find: a model that answers at once, stops early, returns nothing, or
@@ -259,8 +295,8 @@ def _plan(ctx: RunContext, node: Node) -> Iterator[dict]:
     if searchable and ctx.question.lower().strip() not in searched:
         new, found = search(ctx.question)
         yield record(planning.Step(action="search", query=ctx.question, thought="The whole question, searched too."),
-                     len(ctx.plan_steps) + 1, found, passages=len(new), automatic=True)
-    ctx.retrieval_info = {"planned": True, "stop": stop_reason, "max_steps": planning.MAX_STEPS,
+                     sum(1 for s in ctx.plan_steps if not s.get("sub")) + 1, found, passages=len(new), automatic=True)
+    ctx.retrieval_info = {"planned": True, "stop": stop_reason, "max_steps": max_steps, "subagents": subagents_used,
                           "queries": [s["query"] for s in ctx.plan_steps if s["action"] == "search"]}
     # Documents first (best first), then tool results in the order they ran.
     docs = sorted((c for c in evidence.values() if c.id >= 0), key=lambda c: c.similarity, reverse=True)

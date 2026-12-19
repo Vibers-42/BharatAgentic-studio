@@ -97,6 +97,18 @@ export default function ConfigPanel({ node, models, project, sources = [], canEd
           </select>
         </Field>
       )}
+      {type === "router" && config.mode === "model" && (
+        <>
+          <Field label={t("config.maxSteps")} hint={t("config.maxStepsHint")}>
+            <select value={config.max_steps || 4} disabled={!canEdit} aria-label={t("config.maxSteps")}
+              onChange={(e) => set("max_steps", Number(e.target.value))}>
+              {[4, 6, 8].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </Field>
+          <Switch label={t("config.subagents")} checked={config.subagents === true} disabled={!canEdit}
+            hint={t("config.subagentsHint")} onChange={(on) => set("subagents", on)} />
+        </>
+      )}
 
       {type === "agent" && (
         <>

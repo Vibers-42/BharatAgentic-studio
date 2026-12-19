@@ -58,13 +58,13 @@ The main pieces of the [PRD](docs/final-product/PRD.md) that the prototype does 
 - **Database writes for MongoDB**: SQLite, PostgreSQL and MySQL (encrypted credentials, a SQL guard, read-only by
   default, writes only after a person approves) and MongoDB (read-only: one find or a safe aggregation) are connected;
   approved MongoDB writes are still to come.
-- **A fuller model-driven agent**: the prototype's planner (router mode "The model plans the steps") already chooses
-  its own searches and tool calls for up to 4 steps; subagents, longer plans and database writes inside a plan are
-  still to come.
+- **A fuller model-driven agent**: done in the prototype: the planner (router mode "The model plans the steps") runs
+  4, 6 or 8 steps and can hand separate parts of a question to up to 2 subagents (3 steps each). Still to come:
+  database writes inside a plan and memory across conversations.
 - **Open tools and MCP**: done in the prototype: Date & time and Web (Wikipedia search, read one page) blocks, and MCP
   servers added from the screen (every call needs approval). Still to come: general HTTP requests.
-- **Better retrieval**: keyword and vector search are now merged (hybrid search); reranking, background ingestion and
-  object storage are still to come.
+- **Better retrieval**: hybrid search, a local reranking step and background indexing are done; a learned (cross-encoder)
+  reranker and object storage for files are still to come.
 - **Operations**: HTTPS, monitoring and backups for a hosted deployment (personal API tokens for programs are done).
 
 ## Phase 2 (hackathon) requirements

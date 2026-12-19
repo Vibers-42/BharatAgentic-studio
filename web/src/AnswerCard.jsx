@@ -73,13 +73,14 @@ export function AgentSteps({ steps }) {
       <summary>{t("answer.agentSteps")}</summary>
       <ol>
         {steps.map((s) => (
-          <li key={s.step} className={`step-${s.action}`}>
-            <Icon name={s.action === "search" ? "knowledge" : s.action === "tool" ? "tool" : "check"} size={13} />
+          <li key={s.step} className={`step-${s.action}${s.sub ? " sub-step" : ""}`}>
+            <Icon name={s.action === "search" ? "knowledge" : s.action === "tool" ? "tool" : s.action === "delegate" ? "agent" : "check"} size={13} />
             <span>
               {s.action === "search" && <>{t("answer.stepSearch")} <q className="mono">{s.query}</q>
                 {s.passages !== undefined && <span className="muted small"> · {t("answer.stepPassages", { n: s.passages })}</span>}</>}
               {s.action === "tool" && <>{t("answer.stepTool")} <span className="mono">{s.tool}({toolArgs(s.args)})</span></>}
-              {s.action === "answer" && t("answer.stepAnswer")}
+              {s.action === "answer" && (s.sub ? t("answer.stepSubDone", { n: s.sub }) : t("answer.stepAnswer"))}
+              {s.action === "delegate" && <>{s.subagent ? t("answer.stepDelegate", { n: s.subagent }) : t("answer.stepNoSub")} <q>{s.task}</q></>}
               {s.repeated && <span className="muted small"> · {t("answer.stepRepeated")}</span>}
               {s.thought && <span className="step-thought muted small">{s.thought}</span>}
             </span>
