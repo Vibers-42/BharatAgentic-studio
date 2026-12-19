@@ -1,6 +1,7 @@
 """The project knowledge registry. A source is one PDF, docs page or GitHub repository (and, where supported,
 a text, Markdown, Word, CSV or Excel file) added once to a project; every agent and every member of that project
-can then use it. Ingestion runs inside the request (synchronously), and the status says honestly what happened:
+can then use it. Ingestion runs inside the request (synchronously) or, when the web app asks (background=1 on a new
+source), on a small background worker; either way the status says honestly what happened:
 
   pending -> processing -> ready     (chunks and vectors stored, in the same transaction as "ready")
                         -> failed    (the error is kept; a new source keeps no chunks and no file)
@@ -13,8 +14,10 @@ row (foreign key with ON DELETE CASCADE), so deleting a source removes its chunk
 import hashlib
 import os
 import re
+import logging
 import shutil
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -25,6 +28,10 @@ from .rag import extract
 from .rag.embeddings import EmbeddingError
 from .rag.fetch import BlockedURL
 from .rag.ingest import IngestError, ingest_pdf, ingest_repo, ingest_url
+
+log = logging.getLogger(__name__)
+# Two indexing jobs at a time: embedding is the slow part, and the database pool has 5 connections.
+_worker = ThreadPoolExecutor(max_workers=2, thread_name_prefix="ingest")
 
 SAFE_NAME = re.compile(r"[^A-Za-z0-9._ -]")
 COLUMNS = ["id", "project_id", "kind", "title", "original_name", "url", "storage_path", "size_bytes", "content_hash",
@@ -135,6 +142,24 @@ def _run(source_id: int, work) -> dict:
     except Exception as exc:  # pypdf and the document parsers raise many kinds of errors for broken files
         _fail(source_id, was_ready, f"Could not read the file: {exc}")
         raise HTTPException(422, f"Could not read the file: {exc}")
+    return get_source(source_id)
+
+
+def in_background(source_id: int, job, *args) -> dict:
+    """Index a new source on the background worker and return it at once (status "processing"). Errors are kept on
+    the source (status "failed" with the reason), exactly as the synchronous path records them. A restart while it
+    runs marks it failed at startup (db.reset_interrupted_sources), because its chunks were never committed."""
+    _set(source_id, status="processing")
+
+    def task():
+        try:
+            job(source_id, *args)
+        except HTTPException:
+            pass  # already recorded on the source by _run
+        except Exception:
+            log.exception("Background indexing of source %s failed", source_id)
+            _fail(source_id, False, "Indexing stopped unexpectedly. Re-index it or add it again.")
+    _worker.submit(task)
     return get_source(source_id)
 
 

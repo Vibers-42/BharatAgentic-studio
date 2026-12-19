@@ -1,9 +1,10 @@
 // Project knowledge: every source of the active project with what the api really knows about it (status,
 // who added it, when, chunks, size, revision, link, error), and the actions the user's role allows: add a file
 // (PDF, TXT, Markdown, DOCX, CSV, XLSX), a docs link or a GitHub repo; re-index, replace, download, delete.
-// Indexing runs inside the request: the status shows "Uploading x%" while the bytes are sent and "Indexing"
-// until the api answers (no invented progress).
-import { useCallback, useEffect, useState } from "react";
+// New sources are indexed in the background (background=1): the bar shows "Uploading x%" while the bytes are sent,
+// then the source appears as "processing" and the list refreshes every 2 s until it is ready or failed, with a
+// message when it finishes (no invented progress). Re-index and replace still wait for the api's answer.
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, upload } from "./api.js";
 import { useConfirm } from "./App.jsx";
 import { timeAgo } from "./format.js";
@@ -32,6 +33,24 @@ export default function Knowledge({ project, reloadProjects }) {
 
   const load = useCallback(() => api(`/projects/${project.id}/sources`).then(setSources).catch((err) => setMsg({ tone: "err", text: err.message })), [project.id]);
   useEffect(() => { load(); }, [load]);
+  // Sources being indexed in the background: refresh until each is ready or failed, then say so.
+  const watching = useRef(new Set());
+  const working = (sources || []).some((s) => s.status === "processing" || s.status === "pending");
+  useEffect(() => {
+    if (!working) return undefined;
+    const id = setInterval(load, 2000);
+    return () => clearInterval(id);
+  }, [working, load]);
+  useEffect(() => {
+    for (const s of sources || []) {
+      if (!watching.current.has(s.id) || s.status === "processing" || s.status === "pending") continue;
+      watching.current.delete(s.id);
+      setMsg(s.status === "ready" ? { tone: "ok", text: t("knowledge.readyMsg", { title: s.title, n: s.chunk_count }) }
+        : { tone: "err", text: `${s.title}: ${s.error || t("knowledge.status.failed")}` });
+      reloadProjects();
+    }
+  }, [sources]); // eslint-disable-line react-hooks/exhaustive-deps
+  const started = (r) => { watching.current.add(r.id); return t("knowledge.started", { title: r.title }); };
 
   async function run(label, fn, okText) {
     setBusy(label); setMsg(null); setProgress(0);
@@ -39,12 +58,11 @@ export default function Knowledge({ project, reloadProjects }) {
     catch (err) { setMsg({ tone: "err", text: err.message }); }
     finally { setBusy(""); load(); reloadProjects(); }
   }
-  const sendFile = (file) => file && run(t("knowledge.uploading", { name: file.name }), () => upload(`/projects/${project.id}/sources/file`, file, (p) => { setProgress(p); if (p >= 1) setBusy(t("knowledge.indexing", { name: file.name })); }),
-    (r) => t("knowledge.readyMsg", { title: r.title, n: r.chunk_count }));
+  const sendFile = (file) => file && run(t("knowledge.uploading", { name: file.name }), () => upload(`/projects/${project.id}/sources/file?background=1`, file, setProgress), started);
   const addLink = (e) => {
     e.preventDefault();
     const url = link.trim();
-    run(t("knowledge.indexing", { name: url }), () => api(`/projects/${project.id}/sources/${linkKind}`, { method: "POST", body: { url } }), (r) => { setLink(""); return t("knowledge.readyMsg", { title: r.title, n: r.chunk_count }); });
+    run(t("knowledge.indexing", { name: url }), () => api(`/projects/${project.id}/sources/${linkKind}?background=1`, { method: "POST", body: { url } }), (r) => { setLink(""); return started(r); });
   };
 
   const shown = (sources || []).filter((s) => !filter || `${s.title} ${s.kind} ${s.uploaded_by_name} ${s.url || ""}`.toLowerCase().includes(filter.toLowerCase()));
