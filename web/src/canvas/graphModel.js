@@ -21,9 +21,10 @@ export const NODE_KINDS = {
   database: { type: "tool_sql", label: "Database", group: "tool", config: {} },
   datetime: { type: "tool_datetime", label: "Date & time", group: "tool", config: {} },
   web: { type: "tool_web", label: "Web", group: "tool", config: {} },
+  http: { type: "tool_http", label: "HTTP API", group: "tool", config: { base_url: "", allow_post: false, name: "API" } },
 };
 
-export const PALETTE = ["pdf", "url", "repo", "calculator", "datetime", "web", "database", "mcp"];
+export const PALETTE = ["pdf", "url", "repo", "calculator", "datetime", "web", "http", "database", "mcp"];
 
 export function kindOf(type, config = {}) {
   if (type === "source_doc") return "url" in config ? "url" : "pdf";
@@ -33,6 +34,7 @@ export function kindOf(type, config = {}) {
   if (type === "tool_sql") return "database";
   if (type === "tool_datetime") return "datetime";
   if (type === "tool_web") return "web";
+  if (type === "tool_http") return "http";
   return type;
 }
 
@@ -207,6 +209,8 @@ export function summary(type, config = {}) {
       return "India time";
     case "tool_web":
       return "Wikipedia · read a page";
+    case "tool_http":
+      return config.base_url ? `${config.base_url}${config.allow_post ? " · POST with approval" : " · GET only"}` : "set the base address";
     case "tool_sql":
       return config.name ? `${config.name}${config.allow_write ? " · writes with approval" : " · read-only"}` : "choose a database";
     default:

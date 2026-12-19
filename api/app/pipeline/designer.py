@@ -101,6 +101,7 @@ PLAIN_NAMES = [(re.compile(r"\borders_actions\b(?:\s+tool)?", re.I), "the orders
                (re.compile(r"\btool_calculator\b", re.I), "the calculator"),
                (re.compile(r"\btool_datetime\b", re.I), "the date & time tool"),
                (re.compile(r"\btool_web\b", re.I), "the web tool"),
+               (re.compile(r"\btool_http\b", re.I), "the HTTP API tool"),
                (re.compile(r"\btool_mcp\b", re.I), "the orders tool"),
                (re.compile(r"\blocal_only\b", re.I), "Local only"),
                (re.compile(r"\s*\(id \d+\)"), "")]

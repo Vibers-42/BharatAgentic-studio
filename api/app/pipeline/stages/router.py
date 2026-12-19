@@ -116,6 +116,7 @@ def run(ctx: RunContext, node: Node, graph: Graph, agent: Node) -> dict:
     sql_nodes = [n for n in connected if n.type == "tool_sql"]
     dates = any(n.type == "tool_datetime" for n in connected)
     web = any(n.type == "tool_web" for n in connected)
+    http = any(n.type == "tool_http" for n in connected)
     added_mcp = any(n.type == "tool_mcp" and str(n.config.get("server", "")).startswith("project:") for n in connected)
 
     about = about_app(ctx.question)
@@ -139,6 +140,8 @@ def run(ctx: RunContext, node: Node, graph: Graph, agent: Node) -> dict:
         ctx.route, why = "tool", "the question is about orders and an MCP tool is connected"
     elif added_mcp and not sources:
         ctx.route, why = "tool", "an MCP server added to the project is the agent's only knowledge"
+    elif http and not sources:
+        ctx.route, why = "tool", "an HTTP API block is the agent's only knowledge"
     elif sql_nodes and (not sources or wants_data(ctx.question, _table_words(sql_nodes))):
         ctx.route, why = "tool", ("a database is connected and the question asks for records" if sources
                                   else "a database is connected to the agent")

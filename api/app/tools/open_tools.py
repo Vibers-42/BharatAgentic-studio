@@ -13,6 +13,8 @@ from datetime import date, datetime, timedelta
 from urllib.parse import quote, urlparse
 from zoneinfo import ZoneInfo
 
+import httpx
+
 from ..rag import fetch as fetching
 from ..rag.webpage import html_to_text
 
@@ -161,3 +163,110 @@ def run_web(tool: str, args: dict, transport=None) -> str:
     if tool == "read_page":
         return read_page(str(args.get("url", "")), transport)
     raise OpenToolError(f"The web block has no tool '{tool}'.")
+
+
+# --- HTTP requests to one API the builder chose ------------------------------------------------------------------
+# The block names one public base address (e.g. https://api.example.org/v1/). The agent may only call paths under
+# it: GET freely, POST only if the builder switched it on, and every POST waits for a person's approval (the
+# runner marks it as changing data). Same address checks as docs links; redirects must stay on the same host.
+
+HTTP_BYTES = 512 * 1024
+HTTP_CHARS = 3500
+HTTP_BODY_MAX = 10_000
+
+
+def http_tools(allow_post: bool) -> list[dict]:
+    tools = [{"tool": "http_get", "args": {"path": "string", "query": "object"},
+              "description": "GET a path under the block's base address (e.g. 'orders/1002' or '/status'), with "
+                             "optional query parameters. Returns the status and the response (JSON or text)."}]
+    if allow_post:
+        tools.append({"tool": "http_post", "read_only": False, "args": {"path": "string", "json": "object"},
+                      "description": "POST a JSON body to a path under the base address. It changes data, so it "
+                                     "runs only after a person approves it."})
+    return tools
+
+
+def http_target(base: str, path: str, query: dict | None = None) -> str:
+    """The full URL for a path under the base address, or OpenToolError if it would leave it."""
+    from urllib.parse import urlencode, urljoin
+    b = urlparse((base or "").strip())
+    if b.scheme not in ("http", "https") or not b.hostname:
+        raise OpenToolError("This HTTP block has no valid base address; set one in the block settings.")
+    p = str(path or "").strip()
+    if urlparse(p).scheme or p.startswith("//") or "\\" in p or "\n" in p:
+        raise OpenToolError("Give a path under the base address, not a full address.")
+    root = b._replace(query="", fragment="").geturl()
+    if not root.endswith("/"):
+        root += "/"
+    full = urljoin(root, p.lstrip("/"))
+    f = urlparse(full)
+    if (f.scheme, f.hostname, f.port) != (b.scheme, b.hostname, b.port) or not (f.path + "/").startswith(urlparse(root).path):
+        raise OpenToolError("That path leaves the base address.")
+    if query:
+        if not isinstance(query, dict):
+            raise OpenToolError("query must be an object of names and values.")
+        full += ("&" if f.query else "?") + urlencode({str(k): (str(v).lower() if isinstance(v, bool) else str(v)) for k, v in query.items()})
+    return full
+
+
+def _http_text(status: int, ctype: str, body: bytes, url: str) -> str:
+    raw = body.decode("utf-8", errors="replace")
+    if "json" in ctype:
+        try:
+            raw = json.dumps(json.loads(raw), ensure_ascii=False, indent=1)
+        except ValueError:
+            pass
+    raw = raw.strip()
+    cut = raw[:HTTP_CHARS] + (" … (cut to fit)" if len(raw) > HTTP_CHARS else "")
+    return f"HTTP {status} from {url}\n{cut or '(empty response)'}"
+
+
+def _request(method: str, url: str, data: bytes | None, transport=None) -> tuple[int, str, bytes, str]:
+    """(status, content type, body, final url). Every hop is address-checked and must stay on the same host; an
+    error status is returned as it is (the API's own message helps the agent), not raised."""
+    from urllib.parse import urljoin
+    host = urlparse(url).hostname
+    current = url
+    try:
+        with httpx.Client(follow_redirects=False, timeout=30, transport=transport,
+                          headers={"User-Agent": fetching.USER_AGENT, "Accept": "application/json, text/plain, */*"}) as client:
+            for _ in range(fetching.MAX_REDIRECTS + 1):
+                fetching.check_url(current)
+                with client.stream(method, current, content=data,
+                                   headers={"Content-Type": "application/json"} if data is not None else None) as r:
+                    if r.is_redirect and method == "GET":
+                        nxt = urljoin(current, r.headers["location"])
+                        if urlparse(nxt).hostname != host:
+                            raise OpenToolError("The API redirected to another host, so the answer was not used.")
+                        current = nxt
+                        continue
+                    body = b""
+                    for piece in r.iter_bytes():
+                        body += piece
+                        if len(body) > HTTP_BYTES:
+                            body = body[:HTTP_BYTES]
+                            break
+                    return r.status_code, r.headers.get("content-type", ""), body, current
+    except fetching.FetchError as exc:
+        raise OpenToolError(str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise OpenToolError(f"The API could not be reached: {type(exc).__name__}") from exc
+    raise OpenToolError("The API redirected too many times.")
+
+
+def run_http(tool: str, args: dict, config: dict, transport=None) -> str:
+    base = str(config.get("base_url") or "")
+    if tool == "http_get":
+        url = http_target(base, args.get("path", ""), args.get("query"))
+        status, ctype, body, final = _request("GET", url, None, transport)
+        return _http_text(status, ctype, body, final)
+    if tool == "http_post":
+        if config.get("allow_post") is not True:
+            raise OpenToolError("POST is not switched on for this HTTP block.")
+        url = http_target(base, args.get("path", ""))
+        data = json.dumps(args.get("json") or {}, ensure_ascii=False).encode()
+        if len(data) > HTTP_BODY_MAX:
+            raise OpenToolError("The request body is too large.")
+        status, ctype, body, final = _request("POST", url, data, transport)
+        return _http_text(status, ctype, body, final)
+    raise OpenToolError(f"The HTTP block has no tool '{tool}'.")

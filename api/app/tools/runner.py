@@ -33,6 +33,8 @@ def label(node: Node, tool: str) -> str:
         return f"{node.config.get('name') or 'database'}.{tool}"
     if node.type in ("tool_datetime", "tool_web"):
         return tool
+    if node.type == "tool_http":
+        return f"{node.config.get('name') or 'api'}.{tool}"
     server = node.config.get("server") or ""
     return f"{node.config.get('name') or server}.{tool}"
 
@@ -75,6 +77,14 @@ def describe(nodes: list[Node], project_id: int | None = None) -> list[dict]:
         elif node.type in ("tool_datetime", "tool_web"):
             listed = open_tools.DATETIME_TOOLS if node.type == "tool_datetime" else open_tools.WEB_TOOLS
             out.extend({"node_id": node.id, "read_only": True, **t} for t in listed)
+        elif node.type == "tool_http":
+            base = str(node.config.get("base_url") or "")
+            if not base:
+                out.append({"node_id": node.id, "tool": None, "error": "The HTTP block has no base address."})
+                continue
+            for t in open_tools.http_tools(node.config.get("allow_post") is True):
+                out.append({"node_id": node.id, "read_only": t.get("read_only", True), **t,
+                            "description": f"{t['description']} Base address: {base}"})
         elif node.type == "tool_mcp":
             server = node.config.get("server", "")
             try:
@@ -129,6 +139,8 @@ def run(call: ToolCall, connected: dict[str, Node], project_id: int | None = Non
             result["output"] = open_tools.run_datetime(call.tool, call.args)
         elif node.type == "tool_web":
             result["output"] = open_tools.run_web(call.tool, call.args)
+        elif node.type == "tool_http":
+            result["output"] = open_tools.run_http(call.tool, call.args, node.config)
         else:
             raise PermissionError(f"Node '{node.id}' is not a tool.")
         result["ok"] = True
