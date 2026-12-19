@@ -19,9 +19,15 @@ if DB_URL:
     os.environ["DATABASE_URL"] = DB_URL
 
 
+REAL_ASK = None
+
+
 @pytest.fixture(scope="module")
 def app():
+    global REAL_ASK
+    from app import evals
     from app.main import app as fastapi_app
+    REAL_ASK = evals._ask
     with TestClient(fastapi_app):
         yield fastapi_app
 
@@ -33,6 +39,7 @@ def fakes(monkeypatch):
     fake_embeddings(monkeypatch)
     monkeypatch.setattr(retrieve, "settings", dataclasses.replace(retrieve.settings, min_similarity=0.0))
     monkeypatch.setattr(evals, "PAUSE", 0)
+    monkeypatch.setattr(evals, "QUOTA_WAIT", 0)
     monkeypatch.setattr(evals, "MIN_PASSAGE", 10)
 
     asked = {"n": 0}
@@ -40,8 +47,11 @@ def fakes(monkeypatch):
     def fake_ask(model, system, prompt, local_only):
         if "Translate" in prompt:
             return SimpleNamespace(text='{"telugu": ["రిఫండ్ ఎంత?", "ల్యాబ్ టెస్ట్ రద్దు?"]}', model=model)
-        if "do NOT answer" in prompt:
-            return SimpleNamespace(text='{"questions": ["Where can I park?", "Who is the head doctor?"]}', model=model)
+        if "Do these passages answer" in prompt:   # the check that "not covered" questions really are not covered
+            return SimpleNamespace(text='{"answered": %s}' % ("true" if "park" in prompt.split("Passages")[0] else "false"),
+                                   model=model)
+        if "do NOT cover" in prompt:
+            return SimpleNamespace(text='{"questions": ["Where can I park?", "Who is the head doctor?", "Is there a canteen?"]}', model=model)
         if "Reference answer" in prompt:      # the judge: the preferred judge "fails", groq answers instead
             return SimpleNamespace(text='```json\n{"correct": true, "reason": "matches"}\n```', model="groq")
         asked["n"] += 1   # a different question for every passage (duplicates are dropped)
@@ -119,3 +129,12 @@ def test_an_agent_without_documents_cannot_be_evaluated(world):
     gid = o.post("/graphs", json={"project_id": world["proj"], "name": "No docs",
                                   "graph": agent_graph({}, model="groq")}).json()["id"]
     assert o.post(f"/graphs/{gid}/evals").status_code == 400
+
+
+def test_quota_fallback_to_the_local_model_stops_the_run_clearly(world, monkeypatch):
+    from app import evals
+    monkeypatch.setattr(evals, "generate", lambda m, s, p, lo=False: SimpleNamespace(text="{}", model="local_small"))
+    monkeypatch.setattr(evals, "_ask", REAL_ASK)      # the real one: it sees the local fallback and retries
+    o = world["owner"]
+    run = wait(o, o.post(f"/graphs/{world['gid']}/evals").json()["run_id"])
+    assert run["status"] == "failed" and "free Groq and Gemini limits" in run["error"]

@@ -32,7 +32,10 @@ from .rag.prompt import DONT_KNOW, ROMAN_DONT_KNOW
 
 TARGETS = {"accuracy": 0.80, "faithfulness": 0.85}
 COVERED_N, UNCOVERED_N, TELUGU_N, TOP = 20, 5, 15, 5
-PAUSE = 1.0           # seconds between model calls: the free tiers allow about 30 calls a minute
+PAUSE = 2.0           # seconds between model calls: the free tiers allow about 30 calls a minute
+QUOTA_WAIT = 20.0     # when a free cloud model is over its per-minute limit, wait this long and try again
+QUOTA_TRIES = 4
+_LIVE: set[int] = set()   # runs whose thread is alive in this process (a restart ends them)
 MIN_PASSAGE = 200     # characters; shorter passages make poor questions
 _REFUSALS = [*DONT_KNOW.values(), *ROMAN_DONT_KNOW.values()]
 
@@ -73,6 +76,13 @@ def spread(items: list, n: int) -> list:
     return [items[int(i * step)] for i in range(n)]
 
 
+def is_hit(hits, case: dict) -> bool:
+    """The Telugu question found its passage: the passage itself, or the neighbouring passage of the same document
+    (passages overlap by design, so the same sentence is in both)."""
+    return any(h.id == case["chunk_id"] or (h.source_id == case.get("source_id") and case.get("chunk_index") is not None
+                                             and abs(h.chunk_index - case["chunk_index"]) <= 1) for h in hits)
+
+
 def score(results: list[dict]) -> dict:
     covered = [r for r in results if r["kind"] == "covered"]
     judged = [r for r in covered if r.get("correct") is not None]
@@ -105,10 +115,22 @@ GEN_SYSTEM = "You write test questions for an assistant that answers from an org
 JUDGE_SYSTEM = "You grade the answers of a document assistant fairly and strictly. Reply with JSON only."
 
 
+class QuotaError(RuntimeError):
+    """The free cloud models stayed over their limits; the small local model is not good enough to grade."""
+
+
 def _ask(model: str, system: str, prompt: str, local_only: bool):
-    gen = generate(model, system, prompt, local_only)
-    time.sleep(PAUSE)
-    return gen
+    """One model call. When a cloud model is asked for but the answer came from the local fallback (the free
+    per-minute limits ran out), wait and try again: the local model cannot write or grade test questions well."""
+    for attempt in range(QUOTA_TRIES):
+        gen = generate(model, system, prompt, local_only)
+        time.sleep(PAUSE)
+        if local_only or not gen.model.startswith("local"):
+            return gen
+        if attempt + 1 < QUOTA_TRIES:
+            time.sleep(QUOTA_WAIT)
+    raise QuotaError("The free Groq and Gemini limits were used up during this evaluation. Wait a few minutes "
+                     "and press Re-run same questions.")
 
 
 def make_case(chunk: dict, model: str, local_only: bool) -> dict | None:
@@ -121,18 +143,32 @@ def make_case(chunk: dict, model: str, local_only: bool) -> dict | None:
     if not isinstance(d, dict) or not isinstance(d.get("question"), str) or not isinstance(d.get("answer"), str):
         return None
     return {"kind": "covered", "question": d["question"].strip()[:500], "reference": d["answer"].strip()[:1000],
-            "chunk_id": chunk["id"], "file": chunk["file_name"], "page": chunk["page"]}
+            "chunk_id": chunk["id"], "source_id": chunk["source_id"], "chunk_index": chunk["chunk_index"],
+            "file": chunk["file_name"], "page": chunk["page"]}
 
 
-def make_uncovered(titles: list[str], n: int, model: str, local_only: bool) -> list[dict]:
+def make_uncovered(titles: list[str], topics: list[str], n: int, model: str, local_only: bool,
+                   answers=None) -> list[dict]:
+    """n questions the documents do not answer. The model is told what the documents cover and writes a few extra;
+    any question whose best passages do answer it (checked by the model, see `answers`) is dropped."""
     prompt = (f"An assistant answers only from these documents: {', '.join(titles)}.\n"
-              f"Write {n} short, realistic questions a visitor might ask this organisation that these documents "
-              "almost certainly do NOT answer (for example other services, parking, staff names, other branches). "
+              "They cover these topics:\n- " + "\n- ".join(topics) + "\n\n"
+              f"Write {n + 3} short, realistic questions a visitor might ask this organisation about something "
+              "these documents do NOT cover at all (a topic missing from the list above). "
               "JSON: {\"questions\": [\"...\"]}")
     d = parse_json(_ask(model, GEN_SYSTEM, prompt, local_only).text)
-    qs = d.get("questions") if isinstance(d, dict) else None
-    return [{"kind": "uncovered", "question": q.strip()[:500], "reference": None}
-            for q in (qs or []) if isinstance(q, str) and q.strip()][:n]
+    qs = [q.strip()[:500] for q in ((d or {}).get("questions") or []) if isinstance(q, str) and q.strip()]
+    kept = [q for q in qs if answers is None or not answers(q)]
+    return [{"kind": "uncovered", "question": q, "reference": None} for q in kept[:n]]
+
+
+def passages_answer(question: str, passages: list[str], model: str, local_only: bool) -> bool:
+    """True if the passages answer the question (then it is not a fair "not in the documents" question)."""
+    joined = "\n---\n".join(passages)
+    prompt = (f"Question: {question}\nPassages:\n{joined}\n\nDo these passages answer the question, even partly? "
+              "JSON: {\"answered\": true or false}")
+    d = parse_json(_ask(model, JUDGE_SYSTEM, prompt, local_only).text)
+    return not isinstance(d, dict) or d.get("answered") is not False   # unreadable: treat as answered (drop it)
 
 
 def translate_te(cases: list[dict], model: str, local_only: bool) -> list[dict]:
@@ -145,7 +181,8 @@ def translate_te(cases: list[dict], model: str, local_only: bool) -> list[dict]:
     if not isinstance(te, list):
         return []
     return [{"kind": "telugu", "question": q.strip()[:500], "english": c["question"], "reference": None,
-             "chunk_id": c["chunk_id"], "file": c["file"], "page": c["page"]}
+             "chunk_id": c["chunk_id"], "source_id": c["source_id"], "chunk_index": c["chunk_index"],
+             "file": c["file"], "page": c["page"]}
             for c, q in zip(cases, te) if isinstance(q, str) and q.strip()]
 
 
@@ -166,10 +203,10 @@ def judge(question: str, reference: str, answer: str, model: str, local_only: bo
 
 def _passages(scope: str, source_ids: list[str]) -> list[dict]:
     with get_conn() as conn:
-        rows = conn.execute("""SELECT id, source_id, file_name, page, content FROM chunks
+        rows = conn.execute("""SELECT id, source_id, file_name, page, content, chunk_index FROM chunks
                                WHERE scope = %s AND source_id = ANY(%s) AND length(content) >= %s
                                ORDER BY source_id, chunk_index""", (scope, source_ids, MIN_PASSAGE)).fetchall()
-    return [dict(zip(["id", "source_id", "file_name", "page", "content"], r)) for r in rows]
+    return [dict(zip(["id", "source_id", "file_name", "page", "content", "chunk_index"], r)) for r in rows]
 
 
 def _update(run_id: int, finished: bool = False, **fields) -> None:
@@ -194,7 +231,14 @@ def generate_set(graph: Graph, source_map: dict, scope: str, model: str, local_o
     if not covered:
         raise ValueError("The model could not write test questions. Try again in a minute.")
     titles = sorted({p["file_name"] for p in passages})
-    return covered + make_uncovered(titles, UNCOVERED_N, model, local_only) + translate_te(covered[:TELUGU_N], model, local_only)
+    topics = [p["content"].split(". ")[0][:90] for p in passages]
+
+    def answers(q: str) -> bool:
+        hits = store.search(embeddings.embed_one(q), source_ids, 3, scope)
+        return bool(hits) and passages_answer(q, [h.content for h in hits], model, local_only)
+
+    uncovered = make_uncovered(titles, topics, UNCOVERED_N, model, local_only, answers)
+    return covered + uncovered + translate_te(covered[:TELUGU_N], model, local_only)
 
 
 def run(run_id: int, graph: Graph, source_map: dict, owner: dict, user_id: int, local_only: bool,
@@ -224,14 +268,23 @@ def run(run_id: int, graph: Graph, source_map: dict, owner: dict, user_id: int, 
             r = {"case": i, **{k: case.get(k) for k in ("kind", "question", "reference", "english", "file", "page")}}
             if case["kind"] == "telugu":
                 hits = store.search(embeddings.embed_one(case["question"]), source_ids, TOP, scope)
-                r.update(retrieved_ok=any(h.id == case["chunk_id"] for h in hits),
+                r.update(retrieved_ok=is_hit(hits, case),
                          retrieved=[f"{h.file_name} p.{h.page}" if h.page else h.file_name for h in hits])
             else:
-                t0 = time.monotonic()
-                events = list(run_pipeline(graph, case["question"], None, None, user_id, scope, local_only,
-                                           source_map=source_map, owner=owner, can_approve=False))
-                ms = int((time.monotonic() - t0) * 1000)
-                result = next((e for e in events if e["type"] == "result"), None)
+                for attempt in range(QUOTA_TRIES):
+                    t0 = time.monotonic()
+                    events = list(run_pipeline(graph, case["question"], None, None, user_id, scope, local_only,
+                                               source_map=source_map, owner=owner, can_approve=False))
+                    ms = int((time.monotonic() - t0) * 1000)
+                    result = next((e for e in events if e["type"] == "result"), None)
+                    used = str((result or {}).get("model") or "")
+                    if local_only or not used.startswith("local") or attempt + 1 == QUOTA_TRIES:
+                        break
+                    time.sleep(QUOTA_WAIT)   # the free cloud limit ran out and a local model answered: wait, ask again
+                if used.startswith("local") and not local_only:
+                    raise QuotaError("The free Groq and Gemini limits were used up during this evaluation. Wait a "
+                                     "few minutes and press Re-run same questions.")
+                r["model"] = used.split(":")[0] or None
                 error = next((e for e in events if e["type"] == "error"), None)
                 answer = result["answer"] if result else ""
                 r.update(answer=answer[:2000], ms=ms, refused=bool(result and result.get("blocked")) or is_refusal(answer),
@@ -254,6 +307,8 @@ def run(run_id: int, graph: Graph, source_map: dict, owner: dict, user_id: int, 
         _update(run_id, finished=True, status="done", metrics=score(results), judge=", ".join(sorted(judges)) or None)
     except Exception as exc:  # stored on the run, so the dashboard can show it
         _update(run_id, finished=True, status="failed", error=str(exc)[:500])
+    finally:
+        _LIVE.discard(run_id)
 
 
 def start(graph: Graph, source_map: dict, owner: dict, user_id: int, local_only: bool, set_id: int | None) -> int:
@@ -261,9 +316,18 @@ def start(graph: Graph, source_map: dict, owner: dict, user_id: int, local_only:
         run_id = conn.execute("INSERT INTO eval_runs (graph_id, set_id, created_by, status) VALUES (%s, %s, %s, %s) "
                               "RETURNING id", (owner["graph_id"], set_id, user_id,
                                                "generating" if set_id is None else "running")).fetchone()[0]
+    _LIVE.add(run_id)
     threading.Thread(target=run, args=(run_id, graph, source_map, owner, user_id, local_only, set_id),
                      daemon=True, name=f"eval-{run_id}").start()
     return run_id
+
+
+def _reap() -> None:
+    """A run still marked running whose thread is gone (the api restarted) is shown as stopped."""
+    with get_conn() as conn:
+        conn.execute("UPDATE eval_runs SET status = 'failed', finished_at = now(), "
+                     "error = 'Stopped because the server restarted. Press Re-run same questions.' "
+                     "WHERE status IN ('generating', 'running') AND NOT (id = ANY(%s))", (list(_LIVE),))
 
 
 _RUN_COLS = ["id", "graph_id", "set_id", "status", "done", "total", "model", "judge", "metrics", "error",
@@ -278,6 +342,7 @@ def _run_row(r) -> dict:
 
 
 def runs_of(graph_id: int) -> list[dict]:
+    _reap()
     with get_conn() as conn:
         rows = conn.execute(f"SELECT {', '.join(_RUN_COLS)} FROM eval_runs WHERE graph_id = %s "
                             "ORDER BY started_at DESC LIMIT 20", (graph_id,)).fetchall()
@@ -285,6 +350,7 @@ def runs_of(graph_id: int) -> list[dict]:
 
 
 def get_run(run_id: int) -> dict | None:
+    _reap()
     with get_conn() as conn:
         r = conn.execute(f"SELECT {', '.join(_RUN_COLS)}, results FROM eval_runs WHERE id = %s", (run_id,)).fetchone()
     if r is None:
@@ -293,8 +359,9 @@ def get_run(run_id: int) -> dict | None:
 
 
 def active_run(graph_id: int) -> int | None:
+    _reap()
     with get_conn() as conn:
         r = conn.execute("SELECT id FROM eval_runs WHERE graph_id = %s AND status IN ('generating', 'running') "
-                         "AND started_at > now() - interval '30 minutes' LIMIT 1", (graph_id,)).fetchone()
+                         "LIMIT 1", (graph_id,)).fetchone()
     return r[0] if r else None
 

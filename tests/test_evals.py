@@ -1,6 +1,8 @@
 """Task 3 (R2): the evaluation's scoring maths and reply parsing, without a database or a model."""
 
-from app.evals import faithfulness_of, is_refusal, parse_json, score, spread
+from types import SimpleNamespace as H
+
+from app.evals import faithfulness_of, is_hit, is_refusal, parse_json, score, spread
 
 
 def test_parse_json_handles_fences_and_extra_text():
@@ -55,3 +57,12 @@ def test_score_of_nothing():
     m = score([])
     assert m["accuracy"] is None and m["faithfulness"] is None and m["refusal_rate"] is None
     assert m["passed"] == {"accuracy": False, "faithfulness": False}
+
+
+def test_a_telugu_hit_is_the_passage_or_its_overlapping_neighbour():
+    case = {"chunk_id": 10, "source_id": "src1", "chunk_index": 4}
+    assert is_hit([H(id=10, source_id="src1", chunk_index=4)], case)
+    assert is_hit([H(id=11, source_id="src1", chunk_index=5)], case)        # overlapping neighbour
+    assert not is_hit([H(id=12, source_id="src1", chunk_index=6)], case)    # two passages away
+    assert not is_hit([H(id=20, source_id="src2", chunk_index=4)], case)    # another document
+    assert not is_hit([], case)
