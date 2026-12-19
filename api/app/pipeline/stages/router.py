@@ -98,8 +98,13 @@ def run(ctx: RunContext, node: Node, graph: Graph, agent: Node) -> dict:
 
     about = about_app(ctx.question)
     ctx.about_app = about is not None
+    planned = node.config.get("mode") == "model" and (sources or tools)
     if is_greeting(ctx.question):
         ctx.route, why = "direct", "greeting or thanks"
+    elif planned and about != "you":
+        # Model-driven agent: no fixed rules; the model plans its own searches and tool calls (bounded steps).
+        from ..planning import MAX_STEPS
+        ctx.route, why = "plan", f"the model plans the steps itself (at most {MAX_STEPS} searches or tool calls)"
     elif about == "you" or (about == "name" and not sources):
         ctx.route, why = "direct", "the question is about BharatAgent Studio itself"
     elif calculator and looks_like_math(ctx.question):

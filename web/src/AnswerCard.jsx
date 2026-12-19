@@ -65,13 +65,39 @@ export function ToolCalls({ calls }) {
   );
 }
 
-export default function AnswerCard({ streamed, result, busy, toolCalls, language }) {
+// Model-driven agent: each step the model chose (what it searched for, which tool it used), in order.
+export function AgentSteps({ steps }) {
+  if (!steps?.length) return null;
+  return (
+    <details className="agent-steps" open>
+      <summary>{t("answer.agentSteps")}</summary>
+      <ol>
+        {steps.map((s) => (
+          <li key={s.step} className={`step-${s.action}`}>
+            <Icon name={s.action === "search" ? "knowledge" : s.action === "tool" ? "tool" : "check"} size={13} />
+            <span>
+              {s.action === "search" && <>{t("answer.stepSearch")} <q className="mono">{s.query}</q>
+                {s.passages !== undefined && <span className="muted small"> · {t("answer.stepPassages", { n: s.passages })}</span>}</>}
+              {s.action === "tool" && <>{t("answer.stepTool")} <span className="mono">{s.tool}({toolArgs(s.args)})</span></>}
+              {s.action === "answer" && t("answer.stepAnswer")}
+              {s.repeated && <span className="muted small"> · {t("answer.stepRepeated")}</span>}
+              {s.thought && <span className="step-thought muted small">{s.thought}</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+export default function AnswerCard({ streamed, result, busy, toolCalls, steps, language }) {
   const [active, setActive] = useState(null);
   if (!result && !streamed && !busy) return null;
 
   if (!result) {
     return (
       <div className="answer" aria-live="polite" aria-busy="true">
+        <AgentSteps steps={steps} />
         <ToolCalls calls={toolCalls} />
         {streamed ? <p className="answer-text streaming">{streamed}<span className="caret" /></p> : (
           <div className="thinking"><span className="dots"><i /><i /><i /></span> {t("common.workingOnIt")}</div>
@@ -90,6 +116,7 @@ export default function AnswerCard({ streamed, result, busy, toolCalls, language
 
   return (
     <div className="answer" aria-live="polite">
+      <AgentSteps steps={result.steps} />
       <ToolCalls calls={result.tool_calls} />
       <AnswerText text={result.answer || ""} citations={result.citations} onCite={(n) => setActive(active === n ? null : n)} active={active} />
       {!result.blocked && <SpeakButton text={result.answer} language={result.language || language} />}{/* Task 6 */}

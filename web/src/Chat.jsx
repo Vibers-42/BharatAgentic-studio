@@ -112,7 +112,7 @@ export default function Chat({ project }) {
         loadConvs();
       }
     } catch (err) { setError(err.message); return; }
-    const turn = { question: q, stages: {}, streamed: "", result: null, tools: [], notices: [], approvals: [], busy: true, error: "" };
+    const turn = { question: q, stages: {}, streamed: "", result: null, tools: [], steps: [], notices: [], approvals: [], busy: true, error: "" };
     setLive(turn);
     const patch = (fn) => setLive((t) => (t ? { ...t, ...fn(t) } : t));
     abortRef.current = new AbortController();
@@ -125,6 +125,7 @@ export default function Chat({ project }) {
           : [...t.notices, translateNotice("chat.partial", { model: ev.model })] }));
         if (ev.type === "budget") patch((t) => ({ notices: [...t.notices, ev.message] }));
         if (ev.type === "fallback") patch((t) => ({ notices: [...t.notices, translateNotice("chat.fallback", { from: ev.from, code: ev.code, to: ev.to })] }));
+        if (ev.type === "agent_step") patch((t) => ({ steps: [...t.steps, ev] }));
         if (ev.type === "tool_call") patch((t) => ({ tools: [...t.tools, { node_id: ev.node_id, tool: ev.tool, args: ev.args, pending: true }] }));
         if (ev.type === "tool_result") patch((t) => ({ tools: [...t.tools.filter((x) => !(x.pending && x.node_id === ev.node_id)), ev] }));
         if (ev.type === "approval_required") patch((t) => ({ approvals: [...t.approvals, { ask: ev, decision: null }] }));
@@ -243,7 +244,7 @@ export default function Chat({ project }) {
                       {live.notices.map((n) => <p key={n} className="note warn"><Icon name="alert" size={13} /> {n}</p>)}
                       {live.approvals.map((a) => <ApprovalCard key={a.ask.approval_id} ask={a.ask} decision={a.decision} />)}
                       {live.error && <p className="inline-msg err" role="alert"><Icon name="alert" size={14} /> {live.error}</p>}
-                      {(!live.error || live.result) && <AnswerCard streamed={live.streamed} result={live.result} busy={live.busy} toolCalls={live.tools} language={language} />}
+                      {(!live.error || live.result) && <AnswerCard streamed={live.streamed} result={live.result} busy={live.busy} toolCalls={live.tools} steps={live.steps} language={language} />}
                     </div>
                   </div>
                 </div>

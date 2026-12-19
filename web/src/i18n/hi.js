@@ -94,7 +94,7 @@ export default {
     tokens: "{inp} इन · {out} आउट", est: " (अनुमान)", page: "पृ. {page} · ", chunk: "हिस्सा {n}", openSource: "स्रोत खोलें",
     showCitation: "स्रोत {n} दिखाएँ", removed: "{n} वाक्य हटाए गए: उद्धृत स्रोत ने उनका समर्थन नहीं किया",
     masked: "AI के देखने से पहले निजी जानकारी छिपाई गई: {kinds}।", estimates: "अनुमान, बिल नहीं।",
-    noApiCost: "कोई API खर्च नहीं", noPrice: "कोई प्रकाशित कीमत नहीं", toolCalls: "टूल कॉल", running: "चल रहा है…",
+    noApiCost: "कोई API खर्च नहीं", noPrice: "कोई प्रकाशित कीमत नहीं", toolCalls: "टूल कॉल", agentSteps: "एजेंट ने कैसे काम किया", stepSearch: "खोजा", stepTool: "इस्तेमाल किया", stepAnswer: "जवाब के लिए तैयार", stepPassages: "{n} हिस्से", stepRepeated: "दोहराया, रोका", running: "चल रहा है…",
     tokensTitle: "इनपुट / आउटपुट टोकन", resultReturned: "परिणाम मिला", sqlRows: "SQL और पंक्तियाँ",
   },
   speak: {

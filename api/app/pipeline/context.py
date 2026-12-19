@@ -48,4 +48,5 @@ class RunContext:
     model_note: str | None = None           # agent: honest note, e.g. small local model in Telugu
     warnings: list[str] = field(default_factory=list)
     retrieval_info: dict = field(default_factory=dict)  # agent: search queries, rewrite, reused evidence
+    plan_steps: list = field(default_factory=list)       # agent: model-driven steps (search / tool / answer)
     detailed: bool = False                  # agent: the question asks for more than a one-line answer
