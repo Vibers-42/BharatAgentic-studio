@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
 import Icon from "./Icon.jsx";
+import { t } from "./i18n/index.js";
 
 function AuthFrame({ title, subtitle, children, themeButton }) {
   return (
@@ -39,14 +40,14 @@ export function Login({ onSignedIn, themeButton, after }) {
     } catch (err) { setError(err.message); setBusy(false); }
   }
   return (
-    <AuthFrame title="Sign in" subtitle="Welcome back." themeButton={themeButton}>
+    <AuthFrame title={t("common.signIn")} subtitle={t("auth.welcome")} themeButton={themeButton}>
       <form className="stack form" onSubmit={submit}>
-        <Field label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
-        <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <Field label={t("auth.email")} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+        <Field label={t("auth.password")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         {error && <p className="inline-msg err" role="alert"><Icon name="alert" size={14} /> {error}</p>}
-        <button className="btn primary" disabled={busy}>{busy && <span className="spinner" />} Sign in</button>
-        {!after && <p className="muted small">New here? <a href="#/register">Create an account</a></p>}
-        <p className="muted small">Forgot your password? Password reset by email is not available yet; ask a workspace owner.</p>
+        <button className="btn primary" disabled={busy}>{busy && <span className="spinner" />} {t("common.signIn")}</button>
+        {!after && <p className="muted small">{t("auth.newHere")} <a href="#/register">{t("auth.createAccount")}</a></p>}
+        <p className="muted small">{t("auth.forgot")}</p>
       </form>
     </AuthFrame>
   );
@@ -68,17 +69,17 @@ export function Register({ onSignedIn, themeButton, after, presetEmail = "" }) {
     } catch (err) { setError(err.message); setBusy(false); }
   }
   return (
-    <AuthFrame title="Create your account" subtitle="You get a private personal workspace. Create or join a company any time." themeButton={themeButton}>
+    <AuthFrame title={t("auth.registerTitle")} subtitle={t("auth.registerSub")} themeButton={themeButton}>
       <form className="stack form" onSubmit={submit}>
-        <Field label="Full name" autoComplete="name" value={form.full_name} onChange={set("full_name")} required maxLength={100} autoFocus />
-        <Field label="Email" type="email" autoComplete="email" value={form.email} onChange={set("email")} required />
-        <Field label="Password" type="password" autoComplete="new-password" value={form.password} onChange={set("password")} required minLength={10} />
-        <span className="field-hint">At least 10 characters, with a letter and a digit.</span>
-        <Field label="Confirm password" type="password" autoComplete="new-password" value={form.confirm_password} onChange={set("confirm_password")} required />
-        {mismatch && <span className="field-hint err-text">The passwords do not match.</span>}
+        <Field label={t("auth.fullName")} autoComplete="name" value={form.full_name} onChange={set("full_name")} required maxLength={100} autoFocus />
+        <Field label={t("auth.email")} type="email" autoComplete="email" value={form.email} onChange={set("email")} required />
+        <Field label={t("auth.password")} type="password" autoComplete="new-password" value={form.password} onChange={set("password")} required minLength={10} />
+        <span className="field-hint">{t("auth.passwordHint")}</span>
+        <Field label={t("auth.confirmPassword")} type="password" autoComplete="new-password" value={form.confirm_password} onChange={set("confirm_password")} required />
+        {mismatch && <span className="field-hint err-text">{t("auth.mismatch")}</span>}
         {error && <p className="inline-msg err" role="alert"><Icon name="alert" size={14} /> {error}</p>}
-        <button className="btn primary" disabled={busy || mismatch}>{busy && <span className="spinner" />} Create account</button>
-        {!after && <p className="muted small">Already have an account? <a href="#/login">Sign in</a></p>}
+        <button className="btn primary" disabled={busy || mismatch}>{busy && <span className="spinner" />} {t("auth.createButton")}</button>
+        {!after && <p className="muted small">{t("auth.haveAccount")} <a href="#/login">{t("common.signIn")}</a></p>}
       </form>
     </AuthFrame>
   );
@@ -105,20 +106,20 @@ export function Invite({ token, session, onSignedIn, reload, themeButton }) {
   const header = info && (
     <div className="invite-box">
       <span className="chip-icon group-main"><Icon name="user" size={16} /></span>
-      <div><strong>{info.organization}</strong><div className="muted small">Role: {info.role} · for {info.email_hint}</div></div>
+      <div><strong>{info.organization}</strong><div className="muted small">{t("auth.roleFor", { role: info.role, email: info.email_hint })}</div></div>
     </div>
   );
-  if (error && !info) return <AuthFrame title="Invitation" themeButton={themeButton}><p className="inline-msg err"><Icon name="alert" size={14} /> {error}</p></AuthFrame>;
-  if (!info) return <AuthFrame title="Invitation" themeButton={themeButton}><p className="muted"><span className="spinner" /> Checking the link…</p></AuthFrame>;
+  if (error && !info) return <AuthFrame title={t("auth.invitation")} themeButton={themeButton}><p className="inline-msg err"><Icon name="alert" size={14} /> {error}</p></AuthFrame>;
+  if (!info) return <AuthFrame title={t("auth.invitation")} themeButton={themeButton}><p className="muted"><span className="spinner" /> {t("auth.checkingLink")}</p></AuthFrame>;
   if (info.status !== "pending") {
-    return <AuthFrame title="Invitation" themeButton={themeButton}>{header}<p className="inline-msg err"><Icon name="alert" size={14} /> This invitation is {info.status}. Ask the company for a new link.</p></AuthFrame>;
+    return <AuthFrame title={t("auth.invitation")} themeButton={themeButton}>{header}<p className="inline-msg err"><Icon name="alert" size={14} /> {t("auth.inviteNot", { status: info.status })}</p></AuthFrame>;
   }
   if (result) {
     return (
-      <AuthFrame title="Invitation accepted" themeButton={themeButton}>
+      <AuthFrame title={t("auth.accepted")} themeButton={themeButton}>
         {header}
         <p className="inline-msg ok"><Icon name="check" size={14} /> {result.message}</p>
-        <a className="btn primary" href="#/app/overview">Open my workspace</a>
+        <a className="btn primary" href="#/app/overview">{t("auth.openWorkspace")}</a>
       </AuthFrame>
     );
   }
@@ -128,27 +129,26 @@ export function Invite({ token, session, onSignedIn, reload, themeButton }) {
         {mode === "register"
           ? <Register onSignedIn={onSignedIn} themeButton={themeButton} after presetEmail="" />
           : <Login onSignedIn={onSignedIn} themeButton={themeButton} after />}
-        <p className="center muted small">You were invited to <b>{info.organization}</b> as {info.role} ({info.email_hint}).{" "}
+        <p className="center muted small">{t("auth.invitedTo", { org: info.organization, role: info.role, email: info.email_hint })}{" "}
           <button className="link-btn" onClick={() => setMode(mode === "register" ? "login" : "register")}>
-            {mode === "register" ? "I already have an account" : "Create an account instead"}</button></p>
+            {mode === "register" ? t("auth.haveAccountSwitch") : t("auth.createInstead")}</button></p>
       </div>
     );
   }
   return (
-    <AuthFrame title="Join a company" subtitle={`Signed in as ${session.user.email}`} themeButton={themeButton}>
+    <AuthFrame title={t("auth.join")} subtitle={t("auth.signedInAs", { email: session.user.email })} themeButton={themeButton}>
       {header}
-      <p className="muted small">The invitation must match your account&apos;s email. After you accept, an owner or admin of the
-        company confirms your membership (no email is sent by this app, so they check it is really you).</p>
+      <p className="muted small">{t("auth.joinText")}</p>
       {error && <p className="inline-msg err" role="alert"><Icon name="alert" size={14} /> {error}</p>}
-      <button className="btn primary" onClick={accept}>Accept invitation</button>
+      <button className="btn primary" onClick={accept}>{t("auth.accept")}</button>
     </AuthFrame>
   );
 }
 
 export function SessionEnded({ themeButton }) {
   return (
-    <AuthFrame title="Your session has ended" subtitle="You were signed out (or your session expired). Sign in again to continue." themeButton={themeButton}>
-      <a className="btn primary" href="#/login">Sign in</a>
+    <AuthFrame title={t("auth.endedTitle")} subtitle={t("auth.endedText")} themeButton={themeButton}>
+      <a className="btn primary" href="#/login">{t("common.signIn")}</a>
     </AuthFrame>
   );
 }

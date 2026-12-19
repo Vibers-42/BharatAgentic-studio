@@ -11,13 +11,16 @@ import AnswerCard from "./AnswerCard.jsx";
 import { STAGES } from "./graph.js";
 import Icon from "./Icon.jsx";
 import { runPipeline } from "./sse.js";
+import { t, useLang } from "./i18n/index.js";
 
-const LANGUAGES = [["", "Auto language"], ["en", "English"], ["te", "తెలుగు · Telugu"], ["hi", "हिन्दी · Hindi"]];
+const translateNotice = t;
+
+const LANGUAGES = [["", null], ["en", "English"], ["te", "తెలుగు · Telugu"], ["hi", "हिन्दी · Hindi"]];
 
 function Stepper({ stages }) {
   return (
-    <ol className="stepper" aria-label="Pipeline stages">
-      {STAGES.map(([id, stage, label]) => <li key={id} className={`step ${stages[stage] || "idle"}`}><i />{label}</li>)}
+    <ol className="stepper" aria-label={t("chat.stages")}>
+      {STAGES.map(([id, stage]) => <li key={id} className={`step ${stages[stage] || "idle"}`}><i />{t(`chat.${stage}`)}</li>)}
     </ol>
   );
 }
@@ -45,6 +48,7 @@ function uuid() {
 }
 
 export default function Chat({ project }) {
+  const { locale } = useLang();
   const [agents, setAgents] = useState([]);
   const [agentId, setAgentId] = useState("");     // "" = project knowledge chat
   const [models, setModels] = useState([]);
@@ -118,18 +122,18 @@ export default function Chat({ project }) {
         if (ev.type === "stage") patch((t) => ({ stages: { ...t.stages, [ev.stage]: ev.status } }));
         if (ev.type === "token") patch((t) => ({ streamed: t.streamed + ev.text }));
         if (ev.type === "token_reset") patch((t) => ({ streamed: "", notices: ev.code === "about_fallback" ? t.notices
-          : [...t.notices, `${ev.model} stopped mid-answer; its partial text was discarded.`] }));
+          : [...t.notices, translateNotice("chat.partial", { model: ev.model })] }));
         if (ev.type === "budget") patch((t) => ({ notices: [...t.notices, ev.message] }));
-        if (ev.type === "fallback") patch((t) => ({ notices: [...t.notices, `${ev.from} failed (${ev.code}), so ${ev.to} answered instead.`] }));
+        if (ev.type === "fallback") patch((t) => ({ notices: [...t.notices, translateNotice("chat.fallback", { from: ev.from, code: ev.code, to: ev.to })] }));
         if (ev.type === "tool_call") patch((t) => ({ tools: [...t.tools, { node_id: ev.node_id, tool: ev.tool, args: ev.args, pending: true }] }));
         if (ev.type === "tool_result") patch((t) => ({ tools: [...t.tools.filter((x) => !(x.pending && x.node_id === ev.node_id)), ev] }));
         if (ev.type === "approval_required") patch((t) => ({ approvals: [...t.approvals, { ask: ev, decision: null }] }));
         if (ev.type === "approval_result") patch((t) => ({ approvals: t.approvals.map((x) => (x.ask.approval_id === ev.approval_id ? { ...x, decision: ev.decision } : x)) }));
         if (ev.type === "result") patch(() => ({ result: ev }));
-        if (ev.type === "error") patch(() => ({ error: ev.code === "access_revoked" ? "Your access to this project was removed." : `${ev.code === "all_providers_failed" ? "No model could answer. " : ""}${ev.message}` }));
+        if (ev.type === "error") patch(() => ({ error: ev.code === "access_revoked" ? translateNotice("chat.revoked") : `${ev.code === "all_providers_failed" ? translateNotice("chat.noModel") : ""}${ev.message}` }));
       }, abortRef.current.signal);
     } catch (err) {
-      if (err.name === "AbortError") patch((t) => ({ notices: [...t.notices, "Stopped. The answer was not finished."] }));
+      if (err.name === "AbortError") patch((t) => ({ notices: [...t.notices, translateNotice("chat.stopped")] }));
       else { patch(() => ({ error: err.message })); refused = true; }
     }
     patch(() => ({ busy: false }));
@@ -156,21 +160,21 @@ export default function Chat({ project }) {
 
   return (
     <section className="chat-page with-history">
-      <aside className="conv-list" aria-label="Conversations">
-        <button className="btn primary" onClick={newConv}><Icon name="plus" size={15} /> New conversation</button>
-        <div className="section-label">Your conversations in {project.name}</div>
-        {convs === null ? <div className="skeleton-line" /> : convs.length === 0 ? <p className="muted small">None yet.</p> : (
+      <aside className="conv-list" aria-label={t("chat.yourConversations", { project: project.name })}>
+        <button className="btn primary" onClick={newConv}><Icon name="plus" size={15} /> {t("chat.newConversation")}</button>
+        <div className="section-label">{t("chat.yourConversations", { project: project.name })}</div>
+        {convs === null ? <div className="skeleton-line" /> : convs.length === 0 ? <p className="muted small">{t("common.none")}</p> : (
           <ul className="list">
             {convs.map((c) => (
               <li key={c.id} className={`conv-item${active?.id === c.id ? " on" : ""}`}>
                 <button className="list-btn" onClick={() => openConv(c.id)}><span><strong>{c.title}</strong>
-                  <span className="muted small block">{c.graph_id ? agents.find((a) => a.id === c.graph_id)?.name || "agent" : "project knowledge"} · {new Date(c.updated_at).toLocaleDateString("en-IN")}</span></span></button>
+                  <span className="muted small block">{c.graph_id ? agents.find((a) => a.id === c.graph_id)?.name || t("chat.agentFallback") : t("chat.projectKnowledge")} · {new Date(c.updated_at).toLocaleDateString(locale)}</span></span></button>
                 <span className="conv-actions">
-                  <button className="btn ghost icon-btn sm" aria-label="Rename" title="Rename" onClick={async () => {
-                    const t = window.prompt("New title", c.title);
-                    if (t?.trim()) { await api(`/conversations/${c.id}`, { method: "PATCH", body: { title: t } }); loadConvs(); }
+                  <button className="btn ghost icon-btn sm" aria-label={t("chat.rename")} title={t("chat.rename")} onClick={async () => {
+                    const title = window.prompt(t("chat.newTitle"), c.title);
+                    if (title?.trim()) { await api(`/conversations/${c.id}`, { method: "PATCH", body: { title } }); loadConvs(); }
                   }}><Icon name="newfile" size={13} /></button>
-                  <button className="btn ghost icon-btn sm" aria-label="Delete" title="Delete" onClick={() => ask(`Delete the conversation "${c.title}"?`, async () => {
+                  <button className="btn ghost icon-btn sm" aria-label={t("common.delete")} title={t("common.delete")} onClick={() => ask(t("chat.deleteConfirm", { title: c.title }), async () => {
                     await api(`/conversations/${c.id}`, { method: "DELETE" }); if (active?.id === c.id) newConv(); loadConvs();
                   })}><Icon name="trash" size={13} /></button>
                 </span>
@@ -182,21 +186,21 @@ export default function Chat({ project }) {
 
       <div className="chat-main">
         <header className="chat-bar">
-          <select value={agentId} onChange={(e) => { setAgentId(e.target.value); newConv(); }} aria-label="Ask" className="select-agent" disabled={!!active}>
-            <option value="">Project knowledge (all ready sources)</option>
-            {agents.map((a) => <option key={a.id} value={a.id}>Agent: {a.name}</option>)}
+          <select value={agentId} onChange={(e) => { setAgentId(e.target.value); newConv(); }} aria-label={t("chat.askWhat")} className="select-agent" disabled={!!active}>
+            <option value="">{t("chat.allSources")}</option>
+            {agents.map((a) => <option key={a.id} value={a.id}>{t("chat.agentOption", { name: a.name })}</option>)}
           </select>
-          <select value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model">
+          <select value={model} onChange={(e) => setModel(e.target.value)} aria-label={t("chat.model")}>
             {(visibleModels.length ? visibleModels : [{ key: "local", label: "Qwen 3 14B (local)", local: true, ready: true }]).map((m) => (
-              <option key={m.key} value={m.key}>{m.label}{m.local ? "" : " · cloud"}{m.ready ? "" : " (not set up)"}</option>
+              <option key={m.key} value={m.key}>{m.label}{m.local ? "" : t("chat.cloud")}{m.ready ? "" : t("chat.notSetUp")}</option>
             ))}
           </select>
-          <select value={language} onChange={(e) => setLanguage(e.target.value)} aria-label="Answer language">
-            {LANGUAGES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          <select value={language} onChange={(e) => setLanguage(e.target.value)} aria-label={t("chat.answerLanguage")}>
+            {LANGUAGES.map(([v, label]) => <option key={v} value={v}>{label || t("chat.autoLanguage")}</option>)}
           </select>
-          <label className={`privacy-switch${offLocal ? " on" : ""}`} title={forcedLocal ? "This project is local-only" : "Only models on this computer"}>
+          <label className={`privacy-switch${offLocal ? " on" : ""}`} title={forcedLocal ? t("chat.localProject") : t("chat.localTitle")}>
             <input type="checkbox" role="switch" className="switch" checked={offLocal} disabled={forcedLocal} onChange={(e) => setLocalOnly(e.target.checked)} />
-            <Icon name="lock" size={14} /> {forcedLocal ? "Local-only project" : "Local only"}
+            <Icon name="lock" size={14} /> {forcedLocal ? t("chat.localOnlyProject") : t("chat.localOnly")}
           </label>
         </header>
 
@@ -204,10 +208,10 @@ export default function Chat({ project }) {
           {!active && !live ? (
             <div className="empty chat-empty">
               <span className="hero-icon"><Icon name="sparkle" size={28} /></span>
-              <h2>Ask {agent ? agent.name : `about ${project.name}`}</h2>
-              <p className="muted">Answers come only from {agent ? "this agent's sources and tools" : "this project's ready knowledge"}, with citations you can check. Ask in English, తెలుగు or हिन्दी.</p>
+              <h2>{agent ? t("chat.askAgent", { name: agent.name }) : t("chat.askAbout", { project: project.name })}</h2>
+              <p className="muted">{agent ? t("chat.fromAgent") : t("chat.fromProject")}</p>
               <div className="suggestions">
-                {["What is this project about?", "Summarise the main rules in the documents.", "Which file should I read first?"].map((s) => (
+                {[t("chat.s1"), t("chat.s2"), t("chat.s3")].map((s) => (
                   <button key={s} className="suggestion" onClick={() => send(s)}>{s}</button>
                 ))}
               </div>
@@ -222,8 +226,8 @@ export default function Chat({ project }) {
                       <span className="avatar"><Icon name="agent" size={16} /></span>
                       <div className="bot-body">
                         {a.status === "error" ? <p className="inline-msg err"><Icon name="alert" size={14} /> {a.content}</p>
-                          : <AnswerCard result={asResult(a)} />}
-                        {a.status !== "error" && <button className="btn ghost sm copy-btn" onClick={() => copy(a.content, a.id)}>{copied === a.id ? "Copied" : "Copy answer"}</button>}
+                          : <AnswerCard result={asResult(a)} language={language} />}
+                        {a.status !== "error" && <button className="btn ghost sm copy-btn" onClick={() => copy(a.content, a.id)}>{copied === a.id ? t("common.copied") : t("chat.copy")}</button>}
                       </div>
                     </div>
                   )}
@@ -235,11 +239,11 @@ export default function Chat({ project }) {
                   <div className="msg bot">
                     <span className="avatar"><Icon name="agent" size={16} /></span>
                     <div className="bot-body">
-                      <div className="bot-head"><strong>{agent ? agent.name : "Project knowledge"}</strong><Stepper stages={live.stages} /></div>
+                      <div className="bot-head"><strong>{agent ? agent.name : t("chat.projectKnowledge")}</strong><Stepper stages={live.stages} /></div>
                       {live.notices.map((n) => <p key={n} className="note warn"><Icon name="alert" size={13} /> {n}</p>)}
                       {live.approvals.map((a) => <ApprovalCard key={a.ask.approval_id} ask={a.ask} decision={a.decision} />)}
                       {live.error && <p className="inline-msg err" role="alert"><Icon name="alert" size={14} /> {live.error}</p>}
-                      {(!live.error || live.result) && <AnswerCard streamed={live.streamed} result={live.result} busy={live.busy} toolCalls={live.tools} />}
+                      {(!live.error || live.result) && <AnswerCard streamed={live.streamed} result={live.result} busy={live.busy} toolCalls={live.tools} language={language} />}
                     </div>
                   </div>
                 </div>
@@ -251,20 +255,20 @@ export default function Chat({ project }) {
         </div>
 
         <form className="composer" onSubmit={(e) => { e.preventDefault(); send(); }}>
-          <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={1} aria-label="Question"
-            placeholder={active ? "Ask a follow-up…" : "Ask in English, తెలుగు or हिन्दी…"}
+          <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={1} aria-label={t("chat.question")}
+            placeholder={active ? t("chat.followUp") : t("chat.placeholder")}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} />
           {live?.busy ? (
-            <button type="button" className="btn icon-btn stop-btn" onClick={() => abortRef.current?.abort()} aria-label="Stop the answer" title="Stop">
+            <button type="button" className="btn icon-btn stop-btn" onClick={() => abortRef.current?.abort()} aria-label={t("chat.stop")} title={t("chat.stop")}>
               <span className="stop-square" />
             </button>
           ) : (
-          <button className="btn primary icon-btn" disabled={!question.trim()} aria-label="Send">
+          <button className="btn primary icon-btn" disabled={!question.trim()} aria-label={t("chat.send")}>
             <Icon name="send" size={16} />
           </button>
           )}
         </form>
-        <p className="composer-hint muted small">Enter to send · Shift+Enter for a new line · your conversations are private to you</p>
+        <p className="composer-hint muted small">{t("chat.hint")}</p>
       </div>
       {dialog}
     </section>

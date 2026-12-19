@@ -9,12 +9,14 @@ import { useConfirm } from "./App.jsx";
 import { timeAgo } from "./format.js";
 import Icon from "./Icon.jsx";
 import Databases from "./Databases.jsx";
+import { useLang } from "./i18n/index.js";
 
 const ACCEPT = ".pdf,.txt,.md,.markdown,.docx,.csv,.xlsx";
 const KIND_ICON = { pdf: "pdf", url: "url", repo: "repo", text: "pdf", markdown: "pdf", docx: "pdf", csv: "dashboard", xlsx: "dashboard" };
 const size = (b) => (b == null ? "" : b < 1024 * 1024 ? `${(b / 1024).toFixed(0)} KB` : `${(b / 1048576).toFixed(1)} MB`);
 
 export default function Knowledge({ project, reloadProjects }) {
+  const { t, locale } = useLang();
   const [sources, setSources] = useState(null);
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState("");
@@ -36,12 +38,12 @@ export default function Knowledge({ project, reloadProjects }) {
     catch (err) { setMsg({ tone: "err", text: err.message }); }
     finally { setBusy(""); load(); reloadProjects(); }
   }
-  const sendFile = (file) => file && run(`Uploading ${file.name}`, () => upload(`/projects/${project.id}/sources/file`, file, (p) => { setProgress(p); if (p >= 1) setBusy(`Indexing ${file.name}`); }),
-    (r) => `${r.title} is ready: ${r.chunk_count} chunks.`);
+  const sendFile = (file) => file && run(t("knowledge.uploading", { name: file.name }), () => upload(`/projects/${project.id}/sources/file`, file, (p) => { setProgress(p); if (p >= 1) setBusy(t("knowledge.indexing", { name: file.name })); }),
+    (r) => t("knowledge.readyMsg", { title: r.title, n: r.chunk_count }));
   const addLink = (e) => {
     e.preventDefault();
     const url = link.trim();
-    run(`Indexing ${url}`, () => api(`/projects/${project.id}/sources/${linkKind}`, { method: "POST", body: { url } }), (r) => { setLink(""); return `${r.title} is ready: ${r.chunk_count} chunks.`; });
+    run(t("knowledge.indexing", { name: url }), () => api(`/projects/${project.id}/sources/${linkKind}`, { method: "POST", body: { url } }), (r) => { setLink(""); return t("knowledge.readyMsg", { title: r.title, n: r.chunk_count }); });
   };
 
   const shown = (sources || []).filter((s) => !filter || `${s.title} ${s.kind} ${s.uploaded_by_name} ${s.url || ""}`.toLowerCase().includes(filter.toLowerCase()));
@@ -50,14 +52,14 @@ export default function Knowledge({ project, reloadProjects }) {
   return (
     <section className="page-pad">
       <header className="page-head">
-        <div><h1>Knowledge</h1><p className="muted">{project.name}: added once, used by everyone on the project and by its agents.</p></div>
-        <div className="head-actions"><input type="search" placeholder="Search sources" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Search sources" /></div>
+        <div><h1>{t("knowledge.title")}</h1><p className="muted">{t("knowledge.subtitle", { project: project.name })}</p></div>
+        <div className="head-actions"><input type="search" placeholder={t("knowledge.search")} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label={t("knowledge.search")} /></div>
       </header>
       <div className="kpi-row compact">
-        <div className="kpi"><span className="kpi-label">Ready sources</span><strong>{sources ? ready.length : "—"}<small> / {sources?.length ?? "—"}</small></strong></div>
-        <div className="kpi"><span className="kpi-label">Chunks indexed</span><strong>{sources ? ready.reduce((n, s) => n + s.chunk_count, 0).toLocaleString() : "—"}</strong></div>
-        <div className="kpi"><span className="kpi-label">Your role</span><strong className="kpi-text">{project.can_manage ? "manager" : project.my_project_role}</strong></div>
-        <div className="kpi"><span className="kpi-label">Privacy</span><strong className="kpi-text">{project.local_only ? "Local only" : "Cloud allowed"}</strong></div>
+        <div className="kpi"><span className="kpi-label">{t("knowledge.ready")}</span><strong>{sources ? ready.length : "—"}<small> / {sources?.length ?? "—"}</small></strong></div>
+        <div className="kpi"><span className="kpi-label">{t("knowledge.chunks")}</span><strong>{sources ? ready.reduce((n, s) => n + s.chunk_count, 0).toLocaleString() : "—"}</strong></div>
+        <div className="kpi"><span className="kpi-label">{t("knowledge.role")}</span><strong className="kpi-text">{project.can_manage ? t("knowledge.manager") : t(`roles.${project.my_project_role}`)}</strong></div>
+        <div className="kpi"><span className="kpi-label">{t("knowledge.privacy")}</span><strong className="kpi-text">{project.local_only ? t("knowledge.localOnly") : t("knowledge.cloud")}</strong></div>
       </div>
 
       {can ? (
@@ -65,35 +67,35 @@ export default function Knowledge({ project, reloadProjects }) {
           <label className={`dropzone big${dragOver ? " over" : ""}${busy ? " disabled" : ""}`}
             onDragOver={(e) => { e.preventDefault(); setDragOver(true); }} onDragLeave={() => setDragOver(false)}
             onDrop={(e) => { e.preventDefault(); setDragOver(false); if (!busy) sendFile(e.dataTransfer.files?.[0]); }}>
-            <input type="file" accept={ACCEPT} disabled={!!busy} className="sr-only" aria-label="Upload a file"
+            <input type="file" accept={ACCEPT} disabled={!!busy} className="sr-only" aria-label={t("knowledge.upload")}
               onChange={(e) => { sendFile(e.target.files?.[0]); e.target.value = ""; }} />
             <Icon name="upload" size={22} />
-            <span><b>Drop a file here</b> or click to choose<br /><span className="muted small">PDF, Word (.docx), Markdown, TXT, CSV, Excel (.xlsx)</span></span>
+            <span><b>{t("knowledge.drop")}</b> {t("knowledge.orChoose")}<br /><span className="muted small">{t("knowledge.types")}</span></span>
           </label>
           <form className="card stack" onSubmit={addLink}>
-            <div className="segmented" role="radiogroup" aria-label="Link type">
-              <button type="button" role="radio" aria-checked={linkKind === "url"} className={linkKind === "url" ? "on" : ""} onClick={() => setLinkKind("url")}>Docs page</button>
-              <button type="button" role="radio" aria-checked={linkKind === "repo"} className={linkKind === "repo" ? "on" : ""} onClick={() => setLinkKind("repo")}>GitHub repo</button>
+            <div className="segmented" role="radiogroup" aria-label={t("knowledge.linkType")}>
+              <button type="button" role="radio" aria-checked={linkKind === "url"} className={linkKind === "url" ? "on" : ""} onClick={() => setLinkKind("url")}>{t("knowledge.docsPage")}</button>
+              <button type="button" role="radio" aria-checked={linkKind === "repo"} className={linkKind === "repo" ? "on" : ""} onClick={() => setLinkKind("repo")}>{t("knowledge.repo")}</button>
             </div>
-            <input value={link} onChange={(e) => setLink(e.target.value)} disabled={!!busy} inputMode="url" aria-label={linkKind === "repo" ? "GitHub repository address" : "Docs page address"}
+            <input value={link} onChange={(e) => setLink(e.target.value)} disabled={!!busy} inputMode="url" aria-label={linkKind === "repo" ? t("knowledge.repoAddress") : t("knowledge.docsAddress")}
               placeholder={linkKind === "repo" ? "https://github.com/owner/repo (public)" : "https://docs.example.com/page"} />
-            <button className="btn" disabled={!!busy || !link.trim()}>{linkKind === "repo" ? "Download and index" : "Fetch and index"}</button>
-            <span className="field-hint">{linkKind === "repo" ? "A snapshot of the default branch; re-index to pick up changes." : "One page; links on it are not followed. Private and internal addresses are refused."}</span>
+            <button className="btn" disabled={!!busy || !link.trim()}>{linkKind === "repo" ? t("knowledge.download") : t("knowledge.fetch")}</button>
+            <span className="field-hint">{linkKind === "repo" ? t("knowledge.repoHint") : t("knowledge.urlHint")}</span>
           </form>
         </div>
-      ) : <p className="note"><Icon name="info" size={14} /> You can read and ask about this knowledge. Builders and admins add sources.</p>}
+      ) : <p className="note"><Icon name="info" size={14} /> {t("knowledge.readOnly")}</p>}
 
       {busy && (
         <div className={`progress${progress > 0 && progress < 1 ? "" : " indeterminate"}`} role="status">
           <span style={progress > 0 && progress < 1 ? { width: `${Math.round(progress * 100)}%` } : undefined} />
-          <em>{busy}{progress > 0 && progress < 1 ? ` ${Math.round(progress * 100)}%` : " (reading, chunking and embedding)…"}</em>
+          <em>{busy}{progress > 0 && progress < 1 ? ` ${Math.round(progress * 100)}%` : t("knowledge.working")}</em>
         </div>
       )}
       {msg && <p className={`inline-msg ${msg.tone}`} role={msg.tone === "err" ? "alert" : "status"}><Icon name={msg.tone === "err" ? "alert" : "check"} size={14} /> {msg.text}</p>}
 
       <div className="card">
         {sources === null ? <div className="skeleton-line" /> : shown.length === 0 ? (
-          <div className="empty small-empty"><Icon name="knowledge" size={22} /><p>{sources.length ? "No source matches the search." : "No knowledge in this project yet."}</p></div>
+          <div className="empty small-empty"><Icon name="knowledge" size={22} /><p>{sources.length ? t("knowledge.noMatch") : t("knowledge.empty")}</p></div>
         ) : (
           <ul className="source-list">
             {shown.map((s) => (
@@ -101,31 +103,31 @@ export default function Knowledge({ project, reloadProjects }) {
                 <button className="source-row-head" onClick={() => setOpen(open === s.id ? null : s.id)} aria-expanded={open === s.id}>
                   <span className={`chip-icon kind-${s.kind}`}><Icon name={KIND_ICON[s.kind] || "pdf"} size={15} /></span>
                   <span className="grow"><strong>{s.title}</strong>
-                    <span className="muted small block">{s.kind.toUpperCase()} · added by {s.uploaded_by_name} · {timeAgo(s.created_at)}{s.size_bytes ? ` · ${size(s.size_bytes)}` : ""}{s.chunk_count ? ` · ${s.chunk_count} chunks` : ""}{s.used_by_agents ? ` · used by ${s.used_by_agents} agent${s.used_by_agents > 1 ? "s" : ""}` : ""}</span></span>
-                  <span className={`pill ${s.status === "ready" ? "ok" : s.status === "failed" ? "err" : "running"}`}>{s.status}</span>
+                    <span className="muted small block">{t("knowledge.addedBy", { kind: s.kind.toUpperCase(), who: s.uploaded_by_name, when: timeAgo(s.created_at) })}{s.size_bytes ? ` · ${size(s.size_bytes)}` : ""}{s.chunk_count ? t("knowledge.chunksN", { n: s.chunk_count }) : ""}{s.used_by_agents ? t("knowledge.usedBy", { n: s.used_by_agents }) : ""}</span></span>
+                  <span className={`pill ${s.status === "ready" ? "ok" : s.status === "failed" ? "err" : "running"}`}>{t(`knowledge.status.${s.status}`)}</span>
                 </button>
                 {open === s.id && (
                   <div className="source-detail">
                     <dl className="facts">
-                      {s.url && <><dt>Link</dt><dd><a href={s.url} target="_blank" rel="noreferrer">{s.url}</a></dd></>}
-                      {s.revision && <><dt>Revision</dt><dd className="mono">{s.revision}</dd></>}
-                      {s.original_name && <><dt>File</dt><dd>{s.original_name}</dd></>}
+                      {s.url && <><dt>{t("knowledge.link")}</dt><dd><a href={s.url} target="_blank" rel="noreferrer">{s.url}</a></dd></>}
+                      {s.revision && <><dt>{t("knowledge.revision")}</dt><dd className="mono">{s.revision}</dd></>}
+                      {s.original_name && <><dt>{t("knowledge.file")}</dt><dd>{s.original_name}</dd></>}
                       {s.content_hash && <><dt>SHA-256</dt><dd className="mono small">{s.content_hash.slice(0, 16)}…</dd></>}
-                      <dt>Updated</dt><dd>{new Date(s.updated_at).toLocaleString("en-IN")}</dd>
-                      {s.error && <><dt>Problem</dt><dd className="err-text">{s.error}</dd></>}
+                      <dt>{t("knowledge.updated")}</dt><dd>{new Date(s.updated_at).toLocaleString(locale)}</dd>
+                      {s.error && <><dt>{t("knowledge.problem")}</dt><dd className="err-text">{s.error}</dd></>}
                     </dl>
                     <div className="row-wrap">
-                      {s.storage_path && <a className="btn sm" href={`/api/sources/${s.id}/file`}><Icon name="upload" size={13} /> Download</a>}
+                      {s.storage_path && <a className="btn sm" href={`/api/sources/${s.id}/file`}><Icon name="upload" size={13} /> {t("knowledge.downloadFile")}</a>}
                       {can && (s.kind === "url" || s.kind === "repo" || s.storage_path) && (
-                        <button className="btn sm" disabled={!!busy} onClick={() => run(`Re-indexing ${s.title}`, () => api(`/sources/${s.id}/reindex`, { method: "POST" }), (r) => `${r.title}: ${r.chunk_count} chunks (${r.status}).`)}><Icon name="refresh" size={13} /> Re-index</button>
+                        <button className="btn sm" disabled={!!busy} onClick={() => run(t("knowledge.reindexing", { title: s.title }), () => api(`/sources/${s.id}/reindex`, { method: "POST" }), (r) => `${r.title}: ${r.chunk_count} chunks (${r.status}).`)}><Icon name="refresh" size={13} /> {t("knowledge.reindex")}</button>
                       )}
                       {can && !["url", "repo"].includes(s.kind) && (
-                        <label className="btn sm"><Icon name="upload" size={13} /> Replace file
-                          <input type="file" accept={ACCEPT} className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) run(`Replacing with ${f.name}`, () => upload(`/sources/${s.id}/file`, f, setProgress), (r) => `${r.title}: ${r.chunk_count} chunks.`); }} /></label>
+                        <label className="btn sm"><Icon name="upload" size={13} /> {t("knowledge.replace")}
+                          <input type="file" accept={ACCEPT} className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) run(t("knowledge.replacing", { name: f.name }), () => upload(`/sources/${s.id}/file`, f, setProgress), (r) => `${r.title}: ${r.chunk_count} chunks.`); }} /></label>
                       )}
                       {can && (
-                        <button className="btn ghost sm subtle-danger" onClick={() => ask(`Delete "${s.title}"? Its chunks and stored file are removed${s.used_by_agents ? ` and ${s.used_by_agents} agent(s) lose it` : ""}. This cannot be undone.`,
-                          () => run(`Deleting ${s.title}`, () => api(`/sources/${s.id}`, { method: "DELETE" }), () => `Deleted ${s.title}.`))}><Icon name="trash" size={13} /> Delete</button>
+                        <button className="btn ghost sm subtle-danger" onClick={() => ask(t("knowledge.deleteConfirm", { title: s.title }),
+                          () => run(t("knowledge.deleting", { title: s.title }), () => api(`/sources/${s.id}`, { method: "DELETE" }), () => t("knowledge.deleted", { title: s.title })))}><Icon name="trash" size={13} /> {t("common.delete")}</button>
                       )}
                     </div>
                   </div>
