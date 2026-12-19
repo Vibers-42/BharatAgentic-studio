@@ -185,6 +185,22 @@ Invoke-RestMethod -Method Post "http://localhost:3000/api/pipeline/run?stream=fa
 
 The answer is the `result` event in the returned `events` list.
 
+### Back up and restore
+
+`scripts\backup.ps1` saves everything the app stores into `backups\<date-time>\`: the database (accounts, agents,
+chats, the search index, the audit log) and the uploaded files, including the key that encrypts saved database
+passwords and GitHub tokens. Keep backups private, and keep a copy of `.env` with them: a restore on another machine
+needs the same `.env`. `backups\` is never committed.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\backup.ps1
+powershell -ExecutionPolicy Bypass -File scripts\restore.ps1 -From backups\2026-12-20_10-00-00
+```
+
+A restore **replaces all current data** with the backup's. It asks you to type `RESTORE` first and makes a safety
+backup of the current state in `backups\before-restore\` before changing anything. After a restore the app applies
+any newer database migrations on its own when it starts, so a backup from an older version still works.
+
 ### Tests and checks
 
 | Check | Command (PowerShell, app running) | Result |
