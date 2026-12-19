@@ -14,6 +14,7 @@ import Landing from "./Landing.jsx";
 import Members from "./Members.jsx";
 import Overview from "./Overview.jsx";
 import Projects from "./Projects.jsx";
+import Evals from "./Evals.jsx"; // Task 3
 import Settings from "./Settings.jsx";
 import ShareChat from "./ShareChat.jsx"; // Task 1: public share page
 import Status from "./Status.jsx";
@@ -87,6 +88,7 @@ const SCREENS = [
   ["knowledge", "Knowledge", "knowledge"],
   ["agents", "Agents", "builder"],
   ["chat", "Chat", "chat"],
+  ["evaluation", "Evaluation", "check"], // Task 3
   ["usage", "Usage", "status"],
   ["members", "Members", "user"],
   ["settings", "Settings", "validate"],
@@ -211,6 +213,7 @@ function Shell({ session, screen, reload, themeButton, onSignedOut }) {
           )}
           {screen === "agents" && !project && <Gate project={project} />}
           {screen === "chat" && <Gate project={project}><Chat key={project?.id} {...ctx} /></Gate>}
+          {screen === "evaluation" && <Gate project={project}><Evals key={project?.id} {...ctx} /></Gate>}{/* Task 3 */}
           {screen === "usage" && <Dashboard {...ctx} />}
           {screen === "members" && <Members {...ctx} />}
           {screen === "settings" && <Settings {...ctx} />}
