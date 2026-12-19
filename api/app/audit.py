@@ -43,6 +43,8 @@ ACTIONS = {
     ("DELETE", "/mcp-servers/{mcp_id}"): "mcp_server.removed",
     ("DELETE", "/graphs/{graph_id}"): "agent.deleted",
     ("POST", "/graphs/{graph_id}/share"): "share.created",
+    ("POST", "/graphs/{graph_id}/duplicate"): "agent.duplicated",
+    ("POST", "/graphs/{graph_id}/archive"): "agent.archived",
     ("DELETE", "/share/{link_id}"): "share.revoked",
     ("POST", "/graphs/{graph_id}/versions"): "version.published",
     ("POST", "/versions/{version_id}/rollback"): "version.rolled_back",

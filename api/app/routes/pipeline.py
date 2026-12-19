@@ -243,6 +243,8 @@ def run(req: RunRequest, stream: bool = True, user: User = Depends(current_user)
     version_id = None  # Task 2: the published version this run uses (None: the draft)
     if req.graph_id is not None:
         saved, access = require_graph(user, req.graph_id, "edit" if req.graph is not None else "view")
+        if saved.get("archived_at") is not None and req.graph is None:
+            raise HTTPException(409, "This agent is archived. Restore it to use it again.")
         if req.project_id not in (None, saved["project_id"]):
             raise HTTPException(400, "This agent belongs to another project.")
         if req.graph is not None:

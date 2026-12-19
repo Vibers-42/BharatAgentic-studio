@@ -86,6 +86,7 @@ def _sync_links(conn, graph_id: int, graph: Graph) -> None:
 def _meta(row: dict, access, user: User) -> dict:
     return {"id": row["id"], "project_id": row["project_id"], "name": row["name"], "description": row["description"],
             "created_by": row["created_by"], "updated_at": row["updated_at"].isoformat(),
+            "archived": row.get("archived_at") is not None,
             "can_edit": access.can_manage or (access.can_contribute and row["created_by"] == user.id)}
 
 
@@ -118,21 +119,56 @@ def update_graph(graph_id: int, req: SaveRequest, user: User = Depends(current_u
 
 
 @router.get("")
-def list_graphs(project_id: int, user: User = Depends(current_user)):
+def list_graphs(project_id: int, archived: bool = False, user: User = Depends(current_user)):
+    """The project's agents; archived ones only with archived=true (then all of them, each marked)."""
     access = require_project(user, project_id)
     with get_conn() as conn:
         rows = conn.execute(
             """SELECT g.id, g.project_id, g.name, g.description, g.graph, g.created_by, g.updated_at, g.created_at,
-                      coalesce(u.full_name, 'imported'), (SELECT count(*) FROM agent_sources a WHERE a.graph_id = g.id)
-               FROM graphs g LEFT JOIN users u ON u.id = g.created_by WHERE g.project_id = %s ORDER BY g.updated_at DESC""",
-            (project_id,)).fetchall()
+                      coalesce(u.full_name, 'imported'), (SELECT count(*) FROM agent_sources a WHERE a.graph_id = g.id),
+                      g.archived_at
+               FROM graphs g LEFT JOIN users u ON u.id = g.created_by
+               WHERE g.project_id = %s AND (%s OR g.archived_at IS NULL) ORDER BY g.updated_at DESC""",
+            (project_id, archived)).fetchall()
     out = []
     for r in rows:
         row = dict(zip(["id", "project_id", "name", "description", "graph", "created_by", "updated_at", "created_at"], r[:8]))
+        row["archived_at"] = r[10]
         agent = next((n for n in row["graph"].get("nodes", []) if n.get("type") == "agent"), {})
         out.append({**_meta(row, access, user), "created_by_name": r[8], "sources": r[9],
                     "model": agent.get("config", {}).get("model"), "local_only": agent.get("config", {}).get("local_only", False)})
     return out
+
+
+class ArchiveRequest(BaseModel):
+    archived: bool
+
+
+@router.post("/{graph_id}/duplicate", status_code=201)
+def duplicate_graph(graph_id: int, user: User = Depends(current_user)):
+    """A copy of the agent's current draft in the same project, owned by the person copying it. Versions, share
+    links and evaluation history are not copied."""
+    row, access = require_graph(user, graph_id)
+    if not access.can_contribute:
+        raise HTTPException(403, "You can open this agent but not create agents in this project.")
+    graph = Graph.model_validate(row["graph"])
+    name = f"{row['name']} (copy)"[:120]
+    with get_conn() as conn:
+        gid = conn.execute("INSERT INTO graphs (name, description, graph, project_id, created_by) "
+                           "VALUES (%s, %s, %s, %s, %s) RETURNING id",
+                           (name, row["description"], Jsonb(_to_json(graph)), row["project_id"], user.id)).fetchone()[0]
+        _sync_links(conn, gid, graph)
+    return {"id": gid, "name": name, "project_id": row["project_id"]}
+
+
+@router.post("/{graph_id}/archive")
+def archive_graph(graph_id: int, req: ArchiveRequest, user: User = Depends(current_user)):
+    """Archive (hide, stop chat runs and share links) or restore an agent. Nothing is deleted."""
+    require_graph(user, graph_id, "edit")
+    with get_conn() as conn:
+        conn.execute("UPDATE graphs SET archived_at = CASE WHEN %s THEN coalesce(archived_at, now()) END WHERE id = %s",
+                     (req.archived, graph_id))
+    return {"id": graph_id, "archived": req.archived}
 
 
 @router.get("/{graph_id}")
