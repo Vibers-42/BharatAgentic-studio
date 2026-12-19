@@ -79,6 +79,31 @@ def search(question_vector: list[float], source_ids: list[str], k: int, scope: s
     return [Chunk(*r[:6], similarity=float(r[6]), origin=r[7]) for r in rows]
 
 
+def keyword_search(terms: list[str], question_vector: list[float], source_ids: list[str], k: int,
+                   scope: str = INLINE) -> list[Chunk]:
+    """The k chunks that best match any of the words (full-text rank), from the given sources in this scope only,
+    with their cosine similarity to the question so the caller can still apply the relevance threshold. Terms must
+    already be plain words (letters and digits only); they are joined with OR."""
+    if not source_ids or not terms:
+        return []
+    query = " | ".join(terms)
+    vec = np.array(question_vector, dtype=np.float32)
+    with get_conn() as conn:
+        rows = conn.execute(
+            """
+            WITH connected AS MATERIALIZED (
+                SELECT id, source_id, file_name, chunk_index, page, content, origin, embedding, tsv
+                FROM chunks WHERE scope = %s AND source_id = ANY(%s)
+            ), q AS (SELECT to_tsquery('simple', %s) AS q)
+            SELECT id, source_id, file_name, chunk_index, page, content, 1 - (embedding <=> %s) AS similarity, origin
+            FROM connected, q WHERE tsv @@ q.q
+            ORDER BY ts_rank_cd(tsv, q.q) DESC, id LIMIT %s
+            """,
+            (scope, source_ids, query, vec, k),
+        ).fetchall()
+    return [Chunk(*r[:6], similarity=float(r[6]), origin=r[7]) for r in rows]
+
+
 def fetch(question_vector: list[float], scope: str, keys: list[tuple[str, int]]) -> list[Chunk]:
     """Chunks named by (source id, chunk index), re-read from the database now, with their similarity to the
     question. Used to reuse the evidence of an earlier answer: a chunk whose source was deleted, re-indexed or

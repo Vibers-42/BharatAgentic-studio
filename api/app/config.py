@@ -44,6 +44,8 @@ class Settings:
     # Retrieval: how many chunks reach the model, and the lowest cosine similarity that counts as relevant.
     top_k: int = int(os.getenv("RAG_TOP_K", "5"))
     min_similarity: float = float(os.getenv("RAG_MIN_SIMILARITY", "0.50"))
+    # Hybrid search: keyword (full-text) results are merged with the vector results (reciprocal rank fusion).
+    hybrid_search: bool = os.getenv("RAG_HYBRID", "true").lower() in ("1", "true", "yes")
     max_upload_mb: int = int(os.getenv("MAX_UPLOAD_MB", "20"))
 
     github_token: str = os.getenv("GITHUB_TOKEN", "")
