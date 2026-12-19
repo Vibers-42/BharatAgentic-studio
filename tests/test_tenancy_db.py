@@ -528,8 +528,11 @@ def test_migration_is_recorded_once_and_rerun_is_a_no_op(app):
     from app import migrations
     from app.config import settings
     assert migrations.run(settings.database_url, settings.upload_dir) == []
-    # Every migration module is recorded exactly once (read from the folder, so new migrations need no change here).
-    assert sql("SELECT version FROM schema_migrations ORDER BY version") == [(v,) for v, _ in migrations.pending_modules()]
+    # Every migration module of this branch is recorded (read from the folder, so new migrations need no change
+    # here). A subset check, because team branches share the test database and another branch may have applied
+    # its own migration already; versions are the primary key, so each is recorded once.
+    recorded = {r[0] for r in sql("SELECT version FROM schema_migrations")}
+    assert {v for v, _ in migrations.pending_modules()} <= recorded
 
 
 def test_legacy_data_is_quarantined_until_an_operator_assigns_it(app):
