@@ -3,6 +3,7 @@
 // repository access lets Knowledge read your private repositories (the token is stored encrypted on the server).
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
+import ApiTokens from "./ApiTokens.jsx";
 import { oauthError } from "./AuthPages.jsx";
 import Icon from "./Icon.jsx";
 import LangSwitch from "./LangSwitch.jsx";
@@ -74,6 +75,7 @@ export default function Settings({ org, session, reloadMe }) {
           })}
         </div>
       )}
+      <ApiTokens />
       <form className="card stack form" onSubmit={savePw}>
         <h3>{t("settings.account")}</h3>
         <p className="muted small">{session.user.full_name} · {session.user.email}</p>

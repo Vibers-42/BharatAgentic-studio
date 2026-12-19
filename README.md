@@ -62,7 +62,7 @@ The main pieces of the [PRD](docs/final-product/PRD.md) that the prototype does 
   still to come.
 - **Open tools and MCP**: web search, HTTP requests, date and time, and any MCP server added from the UI.
 - **Better retrieval**: keyword and vector search together with reranking, background ingestion, object storage.
-- **Operations**: API tokens, HTTPS, monitoring and backups for a hosted deployment.
+- **Operations**: HTTPS, monitoring and backups for a hosted deployment (personal API tokens for programs are done).
 
 ## Phase 2 (hackathon) requirements
 
@@ -165,6 +165,22 @@ How it behaves: a new person gets an account and a personal workspace; an existi
 provider says the email is verified. Signing in asks GitHub only for the profile and email. **Private repositories:**
 in Settings → Connected accounts, "Allow private repositories" asks GitHub for repository access; Knowledge then reads
 the private repositories that person can open (the token is stored encrypted and never shown).
+
+### Use the api from a program (API tokens)
+
+In **Settings > API tokens**, create a token (shown once; it expires after 30, 90 or 365 days, or never). A program
+sends it as a Bearer token and acts as you, with your roles; it needs no CSRF token. A token cannot create or revoke
+tokens, change your password, sign out or unlink accounts, and revoking it stops it at once. Only a SHA-256 digest is
+stored, and creating or revoking one is in the audit log.
+
+```powershell
+$h = @{ Authorization = "Bearer ba_..." }
+Invoke-RestMethod http://localhost:3000/api/projects?org_id=6 -Headers $h
+Invoke-RestMethod -Method Post "http://localhost:3000/api/pipeline/run?stream=false" -Headers $h -ContentType "application/json" `
+  -Body '{"question": "How much does a CT scan cost?", "graph_id": 5, "project_id": 8}'
+```
+
+The answer is the `result` event in the returned `events` list.
 
 ### Tests and checks
 

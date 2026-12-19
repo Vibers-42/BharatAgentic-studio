@@ -127,6 +127,13 @@ export default {
     tokByPerson: "Tokens by person", yourTokens: "Your tokens", latest: "Latest answers", user: "User", model: "Model",
     tokInOut: "Tokens in / out", cost: "Cost", time: "Time", from: "from {m}", est: "est.", noPrice: "no price",
   },
+  tokens: {
+    title: "API tokens", name: "Token name", namePlaceholder: "e.g. reports script", expires: "Expires after",
+    intro: "Let a program call this app as you, with your roles: send \"Authorization: Bearer <token>\". A token cannot manage tokens, change your password or link accounts.",
+    days: "{n} days", never: "Never expires", create: "Create token", copyNow: "Copy this token now. It is shown only once.",
+    copy: "Copy", none: "No API tokens yet.", used: "last used {when}", unused: "never used", expiresOn: "expires {date}",
+    noExpiry: "no expiry", revoke: "Revoke", revoked: "Token revoked. Programs using it can no longer sign in.",
+  },
   db: {
     changed: "{n} row(s) changed.", noRows: "No rows", truncated: "More rows exist; only the first ones are shown.",
     connectMy: "Connect MySQL", connectPg: "Connect PostgreSQL", namePlaceholder: "Orders database", host: "Host", port: "Port", database: "Database",

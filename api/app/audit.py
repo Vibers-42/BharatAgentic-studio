@@ -46,6 +46,8 @@ ACTIONS = {
     ("POST", "/graphs/{graph_id}/evals"): "evaluation.started",
     ("POST", "/auth/password"): "auth.password_changed",
     ("DELETE", "/auth/oauth/{provider}"): "auth.provider_disconnected",
+    ("POST", "/auth/tokens"): "auth.api_token_created",
+    ("DELETE", "/auth/tokens/{token_id}"): "auth.api_token_revoked",
 }
 
 
@@ -138,9 +140,9 @@ class AuditMiddleware(BaseHTTPMiddleware):
         action, params = match(request.method, request.url.path)
         if action is None:
             return await call_next(request)
-        from .auth import COOKIE, user_from_token
+        from .auth import request_user
         try:
-            user = user_from_token(request.cookies.get(COOKIE))
+            user = request_user(request)
             org_id, project_id, target = resolve(params)
         except Exception:
             log.exception("Could not prepare the audit entry for %s", action)

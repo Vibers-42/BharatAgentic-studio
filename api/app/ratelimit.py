@@ -66,8 +66,11 @@ window = SlidingWindow()
 
 
 def who(request) -> str:
-    """The session (hashed, never stored as is) or, when signed out, the client address."""
-    from .auth import COOKIE
+    """The API token or session (hashed, never stored as is) or, when signed out, the client address."""
+    from .auth import COOKIE, bearer
+    api_token = bearer(request)
+    if api_token:
+        return "t:" + hashlib.sha256(api_token.encode()).hexdigest()[:24]
     token = request.cookies.get(COOKIE)
     if token:
         return "s:" + hashlib.sha256(token.encode()).hexdigest()[:24]

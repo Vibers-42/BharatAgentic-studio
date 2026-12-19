@@ -32,6 +32,7 @@ class User:
     full_name: str
     session_id: int
     csrf: str
+    via_token: bool = False  # signed in with a personal API token (Authorization: Bearer ba_...), not a browser session
 
 
 def normalize_email(email: str) -> str:
@@ -97,13 +98,63 @@ def user_from_token(token: str | None) -> User | None:
     return User(*row) if row else None
 
 
+TOKEN_PREFIX = "ba_"
+
+
+def new_api_token() -> tuple[str, str, str]:
+    """(token, digest to store, short hint shown in lists)."""
+    token = TOKEN_PREFIX + secrets.token_urlsafe(32)
+    return token, _digest(token), token[:7] + "…" + token[-4:]
+
+
+def bearer(request: Request) -> str | None:
+    value = request.headers.get("authorization", "")
+    if value[:7].lower() == "bearer ":
+        return value[7:].strip() or None
+    return None
+
+
+def user_from_api_token(token: str | None) -> User | None:
+    """The active owner of a valid (not revoked, not expired) API token; records when it was last used."""
+    if not token or not token.startswith(TOKEN_PREFIX) or len(token) > 100:
+        return None
+    with get_conn() as conn:
+        row = conn.execute(
+            """UPDATE api_tokens t SET last_used_at = now()
+               FROM users u
+               WHERE t.token_hash = %s AND u.id = t.user_id AND t.revoked_at IS NULL
+                 AND (t.expires_at IS NULL OR t.expires_at > now()) AND u.status = 'active'
+               RETURNING u.id, u.email, u.full_name""", (_digest(token),)).fetchone()
+    return User(row[0], row[1], row[2], 0, "", True) if row else None
+
+
+def request_user(request: Request) -> User | None:
+    """Who is calling: an API token when an Authorization header is sent (the cookie is then ignored), otherwise the
+    browser session."""
+    token = bearer(request)
+    if token is not None:
+        return user_from_api_token(token)
+    return user_from_token(request.cookies.get(COOKIE))
+
+
 def current_user(request: Request) -> User:
-    """FastAPI dependency for every protected route: a valid session, and a CSRF token on state changes."""
-    user = user_from_token(request.cookies.get(COOKIE))
+    """FastAPI dependency for every protected route: a valid session, and a CSRF token on state changes. A program
+    may use an API token instead; it needs no CSRF token, because browsers never attach it to a request by themselves."""
+    user = request_user(request)
     if user is None:
-        raise HTTPException(401, "Please sign in.")
-    if request.method in UNSAFE and not hmac.compare_digest(request.headers.get("x-csrf-token", ""), user.csrf):
+        raise HTTPException(401, "Please sign in." if bearer(request) is None else "This API token is not valid.")
+    if (not user.via_token and request.method in UNSAFE
+            and not hmac.compare_digest(request.headers.get("x-csrf-token", ""), user.csrf)):
         raise HTTPException(403, "Missing or wrong CSRF token. Reload the page and try again.")
+    return user
+
+
+def session_user(request: Request) -> User:
+    """Like current_user, but only a signed-in browser: an API token cannot manage tokens, change the password or
+    link accounts, so a leaked token cannot take over the account."""
+    user = current_user(request)
+    if user.via_token:
+        raise HTTPException(403, "This needs you to be signed in on the website; an API token cannot do it.")
     return user
 
 

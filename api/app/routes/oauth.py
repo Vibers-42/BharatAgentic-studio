@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from .. import audit, oauth
-from ..auth import COOKIE, User, create_session, current_user, revoke_session, set_session_cookie, user_from_token
+from ..auth import COOKIE, User, create_session, current_user, revoke_session, session_user, set_session_cookie, user_from_token
 from ..config import settings
 from ..db import get_conn
 from .auth import create_account
@@ -99,7 +99,7 @@ def accounts(user: User = Depends(current_user)):
 
 
 @router.delete("/{name}")
-def disconnect(name: str, user: User = Depends(current_user)):
+def disconnect(name: str, user: User = Depends(session_user)):
     if name not in oauth.PROVIDERS:
         raise HTTPException(404, "Unknown provider.")
     with get_conn() as conn:
