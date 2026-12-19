@@ -55,17 +55,19 @@ with control over privacy and spending.
 
 The main pieces of the [PRD](docs/final-product/PRD.md) that the prototype does not have yet:
 
-- **Database writes for MongoDB**: SQLite, PostgreSQL and MySQL (encrypted credentials, a SQL guard, read-only by
-  default, writes only after a person approves) and MongoDB (read-only: one find or a safe aggregation) are connected;
-  approved MongoDB writes are still to come.
-- **A fuller model-driven agent**: done in the prototype: the planner (router mode "The model plans the steps") runs
-  4, 6 or 8 steps and can hand separate parts of a question to up to 2 subagents (3 steps each). Still to come:
-  database writes inside a plan and memory across conversations.
-- **Open tools and MCP**: done in the prototype: Date & time and Web (Wikipedia search, read one page) blocks, and MCP
-  servers added from the screen (every call needs approval). Still to come: general HTTP requests.
-- **Better retrieval**: hybrid search, a local reranking step and background indexing are done; a learned (cross-encoder)
-  reranker and object storage for files are still to come.
-- **Operations**: HTTPS, monitoring and backups for a hosted deployment (personal API tokens for programs are done).
+- **Retrieval**: contextual retrieval (a short summary before each chunk), a learned (cross-encoder) reranker and
+  object storage for files. Done: hybrid search, a local reranking step, background indexing, HTML files and pasted text.
+- **Databases**: approved table changes (DDL) and approved MongoDB writes. Done: SQLite, PostgreSQL and MySQL with a
+  SQL guard and approved writes, read-only MongoDB.
+- **Tools and MCP**: MCP servers run on this machine (stdio, sandboxed) or over SSE, and choosing which of a
+  server's tools are allowed. Done: calculator, date & time, web, HTTP API blocks, MCP servers over HTTP, and an
+  approval rule per tool block.
+- **Builder**: a side-by-side preview chat, a "view compiled config" button, a visual diff between versions and a
+  different model per role. Done: duplicate and archive agents, versions with rollback, a planning agent with
+  subagents.
+- **Spend and monitoring**: a spend dashboard with an 80% warning, tracing export (OpenTelemetry), HTTPS and ARM
+  images for a hosted deployment. Done: spend limits, personal API tokens, backup and restore scripts, evaluation
+  with run-to-run comparison, a running summary for long chats.
 
 ## Phase 2 (hackathon) requirements
 
