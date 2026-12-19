@@ -85,6 +85,51 @@ function Results({ results }) {
   );
 }
 
+const METRIC_LABEL = { accuracy: "evals.accuracy", faithfulness: "evals.faithfulness", refusal_rate: "evals.refusals",
+  telugu_hits: "evals.telugu", ms_p50: "evals.median" };
+const showMetric = (name, v) => v === null || v === undefined ? "—"
+  : name === "accuracy" || name === "refusal_rate" ? pct(v) : name === "ms_p50" ? `${(v / 1000).toFixed(1)} s`
+    : name === "faithfulness" ? v.toFixed(2) : String(v);
+const showDelta = (name, d) => d === null || d === 0 ? "=" : (d > 0 ? "+" : "−")
+  + (name === "accuracy" || name === "refusal_rate" ? `${Math.round(Math.abs(d) * 1000) / 10} pts`
+    : name === "ms_p50" ? `${(Math.abs(d) / 1000).toFixed(1)} s` : name === "faithfulness" ? Math.abs(d).toFixed(2) : Math.abs(d));
+
+function Compare({ data, onClose }) {
+  return (
+    <div className="card" aria-live="polite">
+      <div className="card-head">
+        <h3>{t("evals.compareTitle", { a: data.a.id, b: data.b.id })}</h3>
+        <button className="btn ghost" onClick={onClose}>{t("common.close")}</button>
+      </div>
+      <table className="table compare-table">
+        <thead><tr><th>{t("evals.compareScore")}</th><th>#{data.a.id}</th><th>#{data.b.id}</th><th>{t("evals.compareChange")}</th></tr></thead>
+        <tbody>
+          {data.metrics.map((m) => (
+            <tr key={m.name}>
+              <td>{t(METRIC_LABEL[m.name])}</td><td>{showMetric(m.name, m.a)}</td><td>{showMetric(m.name, m.b)}</td>
+              <td className={m.better === true ? "delta-good" : m.better === false ? "delta-bad" : "muted"}>{showDelta(m.name, m.delta)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!data.same_questions ? <p className="muted small">{t("evals.compareOtherSet")}</p>
+        : data.changes.length === 0 ? <p className="muted small">{t("evals.compareNoChange")}</p> : (
+          <>
+            <h4>{t("evals.compareChanged", { n: data.changes.length })}</h4>
+            <ul className="compare-changes">
+              {data.changes.map((c) => (
+                <li key={`${c.kind}-${c.case}`} className={c.better === true ? "delta-good" : c.better === false ? "delta-bad" : ""}>
+                  <strong>{c.better === true ? "▲" : c.better === false ? "▼" : "•"} {c.question}</strong>
+                  <span className="muted small block">{t(`evals.verdict.${c.a}`)} → {t(`evals.verdict.${c.b}`)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+    </div>
+  );
+}
+
 export default function Evals({ project }) {
   useLang(); // re-render when the language changes
   const [agents, setAgents] = useState(null);
@@ -92,7 +137,12 @@ export default function Evals({ project }) {
   const [history, setHistory] = useState({ runs: [] });
   const [run, setRun] = useState(null);
   const [error, setError] = useState("");
+  const [comparison, setComparison] = useState(null);
   const timer = useRef(null);
+  const compareWith = async (older) => {
+    try { setComparison(await api(`/eval-runs/${older}/compare/${run.id}`)); setError(""); }
+    catch (e) { setError(e.message); }
+  };
 
   useEffect(() => {
     api(`/graphs?project_id=${project.id}`).then((list) => {
@@ -178,6 +228,7 @@ export default function Evals({ project }) {
           <p className="muted small">{t("evals.runLine", { id: run.id, when: when(run.started_at), model: run.model })}{run.judge ? ` · ${t("evals.judgedBy", { judge: run.judge })}` : ""}</p>
         </>
       )}
+      {comparison && comparison.b.id === run?.id && <Compare data={comparison} onClose={() => setComparison(null)} />}
       {run?.results?.length > 0 && <Results results={run.results} />}
 
       {history.runs.length > 1 && (
@@ -191,6 +242,9 @@ export default function Evals({ project }) {
                     ? t("evals.historyLine", { acc: pct(h.metrics.accuracy), faith: h.metrics.faithfulness ?? "—", hits: h.metrics.telugu_hits, total: h.metrics.telugu_total })
                     : t(`evals.status.${h.status}`)}
                 </button>
+                {run?.status === "done" && h.id !== run.id && h.status === "done" && (
+                  <button type="button" className="btn ghost btn-xs" onClick={() => compareWith(h.id)}
+                    title={t("evals.compareHint", { a: h.id, b: run.id })}>{t("evals.compare")}</button>)}
               </li>
             ))}
           </ul>

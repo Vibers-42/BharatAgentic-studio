@@ -75,6 +75,8 @@ export default {
     keys: "Gemini कुंजी {gemini} · Groq कुंजी {groq} (कुंजियाँ .env में रहती हैं, ब्राउज़र में कभी नहीं)।", set: "मौजूद", missing: "नहीं है",
   },
   evals: {
+    compare: "तुलना करें", compareHint: "रन #{a} की खुले रन #{b} से तुलना करें", compareTitle: "रन #{a} → रन #{b}", compareScore: "स्कोर", compareChange: "बदलाव", compareOtherSet: "इन रनों में अलग सवाल थे, इसलिए सिर्फ़ स्कोर की तुलना हो सकती है। सवाल-दर-सवाल तुलना के लिए \"वही सवाल दोबारा\" चलाएँ।", compareNoChange: "दोनों रनों में हर सवाल का नतीजा एक जैसा रहा।", compareChanged: "{n} सवाल बदले",
+    verdict: { correct: "सही", wrong: "ग़लत", refused: "पता नहीं कहा", answered: "जवाब दिया", found: "हिस्सा मिला", missed: "हिस्सा नहीं मिला", error: "त्रुटि", ungraded: "ग्रेड नहीं हुआ" },
     kind: { covered: "दस्तावेज़ों में", uncovered: "दस्तावेज़ों में नहीं", telugu: "तेलुगु" },
     target: "लक्ष्य {target}", found: "मिला", missed: "नहीं मिला", refused: "मना किया", answeredAnyway: "जवाब दे दिया",
     correct: "सही", wrong: "गलत", notJudged: "जाँचा नहीं", every: "हर सवाल", show: "सवाल दिखाएँ",
