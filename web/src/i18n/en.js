@@ -136,7 +136,7 @@ export default {
     urlHint: "One page; links on it are not followed. Private and internal addresses are refused.",
     readOnly: "You can read and ask about this knowledge. Builders and admins add sources.",
     working: " (reading, chunking and embedding)…", uploading: "Uploading {name}", indexing: "Indexing {name}",
-    readyMsg: "{title} is ready: {n} chunks.", noMatch: "No source matches the search.", empty: "No knowledge in this project yet.",
+    started: "{title} is being indexed. You can keep working; it shows as ready when it is done.", readyMsg: "{title} is ready: {n} chunks.", noMatch: "No source matches the search.", empty: "No knowledge in this project yet.",
     addedBy: "{kind} · added by {who} · {when}", chunksN: " · {n} chunks", usedBy: " · used by {n} agent(s)",
     status: { ready: "ready", failed: "failed", pending: "pending", processing: "processing" },
     link: "Link", revision: "Revision", file: "File", updated: "Updated", problem: "Problem", downloadFile: "Download",

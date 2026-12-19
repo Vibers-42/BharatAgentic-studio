@@ -6,7 +6,8 @@ same check (they are not in any public folder)."""
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from .. import knowledge, oauth
@@ -41,31 +42,39 @@ def list_sources(project_id: int, user: User = Depends(current_user)):
 
 
 @router.post("/projects/{project_id}/sources/file", status_code=201)
-def add_file(project_id: int, file: UploadFile = File(...), user: User = Depends(current_user)):
+def add_file(project_id: int, file: UploadFile = File(...), background: bool = False, user: User = Depends(current_user)):
+    """background=true: answer 202 at once with status "processing"; poll the source list until ready or failed."""
     require_project(user, project_id, "contribute")
     name, data = _read_upload(file)
     sid = knowledge.create_source(project_id, user.id, extract.kind_for(name, data), name, original_name=name)
+    if background:
+        return JSONResponse(jsonable_encoder(knowledge.in_background(sid, knowledge.ingest_file, project_id, name, data)), 202)
     return knowledge.ingest_file(sid, project_id, name, data)
 
 
 @router.post("/projects/{project_id}/sources/url", status_code=201)
-def add_url(project_id: int, req: LinkRequest, user: User = Depends(current_user)):
+def add_url(project_id: int, req: LinkRequest, background: bool = False, user: User = Depends(current_user)):
     require_project(user, project_id, "contribute")
     url = req.url.strip()
     if not url.lower().startswith(("http://", "https://")):
         raise HTTPException(400, "Enter a web address starting with http:// or https://.")
     sid = knowledge.create_source(project_id, user.id, "url", url, url=url)
+    if background:
+        return JSONResponse(jsonable_encoder(knowledge.in_background(sid, knowledge.ingest_link, project_id, "url", url)), 202)
     return knowledge.ingest_link(sid, project_id, "url", url)
 
 
 @router.post("/projects/{project_id}/sources/repo", status_code=201)
-def add_repo(project_id: int, req: LinkRequest, user: User = Depends(current_user)):
+def add_repo(project_id: int, req: LinkRequest, background: bool = False, user: User = Depends(current_user)):
     require_project(user, project_id, "contribute")
     url = req.url.strip()
     if not url.lower().startswith("https://github.com/"):
         raise HTTPException(400, "Enter a GitHub repository, like https://github.com/owner/repo.")
     sid = knowledge.create_source(project_id, user.id, "repo", url, url=url)
-    return knowledge.ingest_link(sid, project_id, "repo", url, oauth.github_token(user.id))
+    token = oauth.github_token(user.id)
+    if background:
+        return JSONResponse(jsonable_encoder(knowledge.in_background(sid, knowledge.ingest_link, project_id, "repo", url, token)), 202)
+    return knowledge.ingest_link(sid, project_id, "repo", url, token)
 
 
 @router.get("/sources/{source_id}")
