@@ -171,7 +171,7 @@ export default {
     kinds: {
       input: "Input", guardrails: "Guardrails", router: "Router", agent: "Agent", output: "Output", pdf: "PDF",
       url: "Docs link", repo: "GitHub repo", calculator: "Calculator", mcp: "MCP tool", database: "Database",
-      datetime: "Date & time", web: "Web",
+      datetime: "Date & time", web: "Web", http: "HTTP API",
     },
     status: {
       running: "Running", done: "Done", blocked: "Blocked", skipped: "Skipped", error: "Failed", searched: "Searched",
@@ -180,7 +180,7 @@ export default {
     hints: {
       pdf: "Upload a PDF", url: "Fetch a docs page", repo: "Index a GitHub repository", calculator: "Exact arithmetic",
       database: "Query live records with SQL", mcp: "Orders lookup; actions need approval",
-      datetime: "Today, days between dates", web: "Wikipedia search, read a page",
+      datetime: "Today, days between dates", web: "Wikipedia search, read a page", http: "GET (and approved POST) under one address",
     },
     add: "Add: {what}", chooseKnowledge: "Choose project knowledge", chunks: "{n} chunks", calling: "Calling {tool}…",
     rows: "{n} row(s)", noApi: "Cannot reach the api.", valid: "The agent is valid and ready to run.",
@@ -254,6 +254,7 @@ export default {
     btnHint: "Publish this agent and see its version history", saveAgentFirst: "Save the agent first",
   },
   config: {
+    httpBase: "Base address", httpBaseHint: "The agent can only call paths under this public address.", httpName: "Name", httpPost: "Allow POST (with approval)", httpPostHint: "Each POST waits for a person to click Approve.",
     everyCallAsks: "every call needs approval",
     mcpDown: "MCP runner unavailable", writesAsk: "changes data · asks you first", writesOff: "changes data · off",
     select: "Select a block to configure it.", drag: "Drag a source or tool from the palette, then draw a line from its handle to the Agent.",
@@ -264,6 +265,7 @@ export default {
       tool_calculator: "Exact arithmetic for amounts in your documents: + − × ÷, percentages (18% of 4500), round, min, max, sqrt. The agent's model decides the expression; the calculator computes it safely (no code runs).",
       tool_datetime: "Today's date and time in India, the days between two dates, and a date N days later. Use it for deadlines and \"how many days are left\" questions.",
       tool_web: "Searches Wikipedia (English, Telugu or Hindi) and reads one public web page the user links to. It only downloads: nothing is sent anywhere, and private or internal addresses are refused. Answers cite the page.",
+      tool_http: "Calls one API you choose: GET any path under its base address, and POST only if you switch it on (every POST waits for a person to approve it). Private and internal addresses are refused.",
     },
     howDecides: "How it decides",
     modelHint: "The model plans each step: it writes its own searches, calls tools with numbers it found, and stops when it can answer (at most 4 steps). Answers still cite your documents.",

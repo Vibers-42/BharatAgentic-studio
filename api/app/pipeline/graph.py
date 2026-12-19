@@ -6,7 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field
 MAIN_LINE = ["input", "guardrails", "router", "agent", "output"]
 # The 9 node types from the handoff. A docs URL is a source_doc with {"url": ...} instead of {"file": ...}.
 SOURCE_TYPES = {"source_repo", "source_doc"}
-TOOL_TYPES = {"tool_calculator", "tool_mcp", "tool_sql", "tool_datetime", "tool_web"}
+TOOL_TYPES = {"tool_calculator", "tool_mcp", "tool_sql", "tool_datetime", "tool_web", "tool_http"}
+# tool_http: {"base_url", "allow_post", "name"}: GET (and, if allowed, approved POST) under one public base address
 # tool_sql: {"connection_ref": <db_connections id>, "allow_write"}; tool_datetime: date & time (India time);
 # tool_web: Wikipedia search and reading one public page (read-only downloads, see tools/open_tools.py)
 NODE_TYPES = set(MAIN_LINE) | SOURCE_TYPES | TOOL_TYPES

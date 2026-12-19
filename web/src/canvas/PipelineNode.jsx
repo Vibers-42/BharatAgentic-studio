@@ -17,7 +17,7 @@ export const kindLabel = (kind, fallback) => { const k = `builder.kinds.${kind}`
 const KIND_ICON = {
   input: "input", guardrails: "guardrails", router: "router", agent: "agent", output: "output",
   pdf: "pdf", url: "url", repo: "repo", calculator: "calculator", mcp: "mcp", database: "database",
-  datetime: "clock", web: "link",
+  datetime: "clock", web: "link", http: "link",
 };
 
 function SourceLine({ data }) {

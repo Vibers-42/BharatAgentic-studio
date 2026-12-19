@@ -10,7 +10,7 @@ import { t, useLang } from "../i18n/index.js";
 import { kindLabel } from "./PipelineNode.jsx";
 
 const CHECKS = ["empty", "abuse", "off_topic"];
-const ABOUT = ["input", "router", "output", "tool_calculator", "tool_datetime", "tool_web"];
+const ABOUT = ["input", "router", "output", "tool_calculator", "tool_datetime", "tool_web", "tool_http"];
 
 function Field({ label, children, hint }) {
   return (
@@ -145,6 +145,20 @@ export default function ConfigPanel({ node, models, project, sources = [], canEd
       {(type === "source_doc" || type === "source_repo") && (
         <ProjectSource key={node.id} kind={kind} config={config} project={project} sources={sources} canEdit={canEdit}
           onPick={(id) => onConfig({ ...config, source_ref: id })} onChangedSources={onChangedSources} />
+      )}
+
+      {type === "tool_http" && (
+        <>
+          <Field label={t("config.httpBase")} hint={t("config.httpBaseHint")}>
+            <input value={config.base_url || ""} disabled={!canEdit} inputMode="url" placeholder={"https://api.example.org/v1/"}
+              onChange={(e) => set("base_url", e.target.value.trim())} aria-label={t("config.httpBase")} />
+          </Field>
+          <Field label={t("config.httpName")}>
+            <input value={config.name || ""} disabled={!canEdit} maxLength={40} onChange={(e) => set("name", e.target.value)} aria-label={t("config.httpName")} />
+          </Field>
+          <Switch label={t("config.httpPost")} checked={config.allow_post === true} disabled={!canEdit}
+            hint={t("config.httpPostHint")} onChange={(on) => set("allow_post", on)} />
+        </>
       )}
 
       {type === "tool_sql" && (
