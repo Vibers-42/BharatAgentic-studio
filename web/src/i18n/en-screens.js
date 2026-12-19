@@ -143,6 +143,7 @@ export default {
     noExpiry: "no expiry", revoke: "Revoke", revoked: "Token revoked. Programs using it can no longer sign in.",
   },
   db: {
+    connectMongo: "Connect MongoDB", authSource: "Auth database", mongoHint: "Read-only: agents can run one find or a safe aggregation, never a write. The connection is tested before it is saved; the password is stored encrypted. Use a user with only the read role.",
     changed: "{n} row(s) changed.", noRows: "No rows", truncated: "More rows exist; only the first ones are shown.",
     connectMy: "Connect MySQL", connectPg: "Connect PostgreSQL", namePlaceholder: "Orders database", host: "Host", port: "Port", database: "Database",
     password: "Password", ssl: "SSL",

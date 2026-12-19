@@ -10,7 +10,8 @@ Safety, in layers:
    (every table named with its database), which also refuses other databases on the same server.
 4. Reads run read-only (SQLite opened with mode=ro, PostgreSQL and MySQL in a READ ONLY transaction), with a time
    limit and a row limit. Writes additionally wait for a person's approval in the agent stage.
-5. A PostgreSQL or MySQL host that is one of this stack's own services (its database included) is refused."""
+5. A PostgreSQL, MySQL or MongoDB host that is one of this stack's own services (its database included) is refused.
+MongoDB is not SQL: its read-only guard is in mongo.py."""
 
 import base64
 import ipaddress
@@ -501,7 +502,7 @@ def _my_run(rec: Connection, sql: str, kind: str, known: set[str]) -> tuple[list
 
 # ---------------------------------------------------------------- public API
 
-ENGINE_NAMES = {"sqlite": "SQLite", "postgres": "PostgreSQL", "mysql": "MySQL"}
+ENGINE_NAMES = {"sqlite": "SQLite", "postgres": "PostgreSQL", "mysql": "MySQL", "mongodb": "MongoDB"}
 
 
 def read_schema(engine: str, secret: dict) -> dict:
@@ -512,6 +513,9 @@ def read_schema(engine: str, secret: dict) -> dict:
             raise DatabaseError(f"This is not a readable SQLite database: {exc}")
     if engine == "mysql":
         return _my_schema(secret)
+    if engine == "mongodb":
+        from . import mongo
+        return mongo.read_schema(secret)
     return _pg_schema(secret)
 
 
@@ -544,6 +548,11 @@ def run_query(rec: Connection, sql: str, write: bool = False) -> dict:
     """Run one guarded statement. write=False refuses writes even when the connection allows them (a write must go
     through the approval-gated sql_execute tool). Returns {"kind", "sql", "columns", "rows", "truncated",
     "changed", "ms"}."""
+    if rec.engine == "mongodb":
+        if write:
+            raise DatabaseError("MongoDB connections are read-only.")
+        from . import mongo
+        return mongo.run(rec, sql, table_names(cached_schema(rec.id)))
     kind, stmt = check_sql(sql, allow_write=write and rec.allow_write)
     known = table_names(cached_schema(rec.id))
     start = time.perf_counter()
@@ -563,7 +572,8 @@ def as_text(result: dict) -> str:
     """The query result as the numbered source the model reads and cites."""
     if result["kind"] == "write":
         return f"SQL: {result['sql']}\nRows changed: {result['changed']}"
-    lines = [f"SQL: {result['sql']}", "Columns: " + " | ".join(result["columns"])]
+    label = "Query" if result["sql"].lstrip().startswith("{") else "SQL"  # MongoDB queries are JSON
+    lines = [f"{label}: {result['sql']}", "Columns: " + " | ".join(result["columns"])]
     for i, r in enumerate(result["rows"], 1):
         lines.append(f"{i}. " + " | ".join("" if v is None else str(v) for v in r))
     if not result["rows"]:
