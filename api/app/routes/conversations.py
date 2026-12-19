@@ -6,6 +6,7 @@ a project closes their conversations in it too."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from ..pii import mask_text  # Task 4: titles are made from the first question
 from ..access import require_conversation, require_graph, require_project
 from ..auth import User, current_user
 from ..db import get_conn
@@ -50,7 +51,7 @@ def create_conversation(req: NewConversation, user: User = Depends(current_user)
     with get_conn() as conn:
         r = conn.execute("INSERT INTO conversations (user_id, project_id, graph_id, title) VALUES (%s, %s, %s, %s) "
                          "RETURNING id, project_id, graph_id, title, created_at, updated_at",
-                         (user.id, req.project_id, req.graph_id, req.title.strip()[:200] or "New conversation")).fetchone()
+                         (user.id, req.project_id, req.graph_id, mask_text(req.title.strip()[:200]) or "New conversation")).fetchone()
     return _conv(r)
 
 
@@ -77,7 +78,7 @@ def get_conversation(conversation_id: int, user: User = Depends(current_user)):
 @router.patch("/{conversation_id}")
 def rename(conversation_id: int, req: Rename, user: User = Depends(current_user)):
     require_conversation(user, conversation_id)
-    title = req.title.strip()[:200]
+    title = mask_text(req.title.strip()[:200])  # Task 4
     if not title:
         raise HTTPException(422, "Enter a title.")
     with get_conn() as conn:

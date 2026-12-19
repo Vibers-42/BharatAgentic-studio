@@ -808,3 +808,20 @@ details.event-log[open] > summary::before { content: "▾ "; }
 .eval-table td > div { margin-top: 3px; }
 .eval-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .eval-history .on { font-weight: 700; }
+
+/* Task 4: analytics */
+.eval-metric.warn { border-color: var(--warn); }
+.an-days { display: flex; align-items: flex-end; gap: 10px; overflow-x: auto; padding-top: 8px; min-height: 160px; }
+.an-day { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 44px; }
+.an-bar { width: 26px; display: flex; flex-direction: column; border-radius: 6px 6px 2px 2px; overflow: hidden; background: var(--border); }
+.an-seg { display: block; min-height: 0; }
+.an-seg.answered { background: var(--ok); }
+.an-seg.refused { background: var(--warn); }
+.an-seg.blocked { background: var(--err); }
+.an-legend { display: flex; gap: 12px; flex-wrap: wrap; }
+.an-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; }
+.an-split { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.an-split li { display: grid; grid-template-columns: 120px 1fr 40px; gap: 10px; align-items: center; }
+.an-track { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
+.an-track span { display: block; height: 100%; background: var(--accent); }
+.an-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }

@@ -15,6 +15,8 @@ from .routes import auth, conversations, databases, graphs, health, models, orgs
 from .routes import versions as versions_routes  # Task 2
 from .routes import share as share_routes  # Task 1: share links and embed
 from .routes import evals as evals_routes  # Task 3
+from .routes import analytics as analytics_routes  # Task 4
+from .pii import install_log_masking  # Task 4
 
 
 @asynccontextmanager
@@ -61,3 +63,5 @@ app.include_router(models.router, dependencies=[Depends(current_user)])
 app.include_router(tools.router, dependencies=[Depends(current_user)])
 app.include_router(share_routes.router)  # Task 1: share links (public routes need no sign-in)
 app.include_router(evals_routes.router)  # Task 3: evaluation
+app.include_router(analytics_routes.router)  # Task 4: analytics
+install_log_masking()  # Task 4: no phone or Aadhaar numbers in any log
