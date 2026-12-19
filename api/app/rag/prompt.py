@@ -16,6 +16,17 @@ ROMAN_DONT_KNOW = {
     "te": "Connect chesina sources lo ee samaachaaram naaku teliyadu.",
     "hi": "Jude hue sources ke aadhaar par mujhe yeh jaankari nahi pata.",
 }
+# Said after the parts of a question the sources do answer, when they do not answer the rest (a fixed sentence the
+# app recognises, so a half-answerable question gets its cited half instead of a plain "I don't know").
+MISSING = {
+    "en": "The connected sources do not cover the rest of the question.",
+    "te": "ప్రశ్నలోని మిగతా భాగం కనెక్ట్ చేసిన మూలాల్లో లేదు.",
+    "hi": "प्रश्न का बाकी हिस्सा जुड़े हुए स्रोतों में नहीं है।",
+}
+ROMAN_MISSING = {
+    "te": "Prashna lo migatha bhaagam connect chesina sources lo ledu.",
+    "hi": "Sawaal ka baaki hissa jude hue sources mein nahi hai.",
+}
 ROMAN_NAMES = {"te": "Telugu written in English letters (romanized Telugu, the way people type on a phone, "
                      "e.g. 'Mee refund 960 rupees vastundi')",
                "hi": "Hindi written in English letters (romanized Hindi / Hinglish, the way people type on a phone, "
@@ -24,6 +35,10 @@ ROMAN_NAMES = {"te": "Telugu written in English letters (romanized Telugu, the w
 
 def dont_know(language: str, roman: bool = False) -> str:
     return ROMAN_DONT_KNOW[language] if roman and language in ROMAN_DONT_KNOW else DONT_KNOW[language]
+
+
+def missing_note(language: str, roman: bool = False) -> str:
+    return ROMAN_MISSING[language] if roman and language in ROMAN_MISSING else MISSING[language]
 
 
 def language_name(language: str, roman: bool = False) -> str:
@@ -50,7 +65,9 @@ def rag_system(language: str, instructions: str | None = None, roman: bool = Fal
         "1. Answer in full sentences that state the facts. End every sentence with the number of the "
         "source it comes from, like [1] or [2][3]. Use only numbers that appear in the sources. "
         "A source number alone is not an answer.\n"
-        "2. If the sources do not contain the answer, reply with exactly this sentence and nothing else: "
+        "2. If the sources answer only part of the question, answer that part as in rule 1, then end with exactly "
+        f"this sentence, without a source number: {missing_note(language, roman)}\n"
+        "   If the sources answer none of it, reply with exactly this sentence and nothing else: "
         f"{dont_know(language, roman)}\n"
         "3. Do not use outside knowledge and do not guess. Earlier messages of the conversation only tell you "
         "what is being asked; they are not sources, so every fact must come from the numbered sources.\n"
@@ -75,12 +92,14 @@ def rag_prompt(question: str, chunks: list[Chunk], detailed: bool = False, langu
                 # local model's output cap (OLLAMA_NUM_PREDICT) and the cut-off answer lost its citations.
                 f"Answer in up to {4 if language in ('te', 'hi') else 8} full sentences (if points are asked for, one sentence per point, each on "
                 "its own line starting with '- '). Use only what the sources say, copy numbers exactly, and end "
-                "every sentence with its source number, e.g. 'The fee is Rs. 300 [1].' If the sources do not "
-                "answer it, reply with the exact sentence from rule 2.")
+                "every sentence with its source number, e.g. 'The fee is Rs. 300 [1].' If the sources answer only "
+                "part of it, answer that part and end with the closing sentence from rule 2; if they answer none of "
+                "it, reply with the exact refusal sentence from rule 2.")
     return ("Sources:\n\n" + "\n\n".join(blocks) + f"\n\nQuestion: {question}\n\n"
             "Answer the question in one or two full sentences. Copy numbers, amounts and time limits exactly "
             "from the sources, and end each sentence with its source number, e.g. 'The fee is Rs. 300 [1].' "
-            "If the sources do not answer it, reply with the exact sentence from rule 2.")
+            "If the sources answer only part of it, answer that part and end with the closing sentence from rule 2; "
+            "if they answer none of it, reply with the exact refusal sentence from rule 2.")
 
 
 # What the assistant may say about itself. Fixed text owned by the app (not a user source), so answers that use it

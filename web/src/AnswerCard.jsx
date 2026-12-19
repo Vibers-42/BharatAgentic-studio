@@ -110,6 +110,7 @@ export default function AnswerCard({ streamed, result, busy, toolCalls, steps, l
   const removed = result.claims?.filter((c) => c.verdict !== "supported") || [];
   let verdict = null;
   if (result.blocked) verdict = <span className="pill err"><Icon name="guardrails" size={12} /> {t("answer.blocked")}</span>;
+  else if (result.supported && result.partial) verdict = <span className="pill warn"><Icon name="check" size={12} /> {t("answer.partial")}</span>;
   else if (result.supported) verdict = <span className="pill ok"><Icon name="check" size={12} /> {t("answer.cited")}</span>;
   else if (result.grounded) verdict = <span className="pill warn"><Icon name="alert" size={12} /> {t("answer.noSource")}</span>;
   else verdict = <span className="pill idle">{t("answer.notFromSources")}</span>;

@@ -461,11 +461,13 @@ def run(ctx: RunContext, node: Node, graph: Graph) -> Iterator[dict]:
     yield from _generate(ctx, node, prompt.rag_system(ctx.language, node.config.get("instructions"), ctx.roman),
                          prompt.rag_prompt(_with_history(ctx), evidence, detailed=ctx.detailed, language=ctx.language), "answer", stream_text=True)
     ctx.answer = ctx.generations[-1].text
-    checked = citations.check(ctx.answer, evidence)
+    # Part of the question answered: check the cited part on its own, then add the "rest not covered" note back.
+    body, partial = citations.split_partial(ctx.answer)
+    checked = citations.check(body, evidence)
     ctx.citations = checked["citations"]
-    if (citations.is_dont_know(ctx.answer) or not ctx.citations) and ctx.about_app:
+    if (citations.is_dont_know(body) or not ctx.citations) and ctx.about_app:
         return (yield from about_fallback())
-    if citations.is_dont_know(ctx.answer) or not ctx.citations:
+    if citations.is_dont_know(body) or not ctx.citations:
         # Either the model said it does not know, or it answered without citing a real chunk.
         ctx.answer, ctx.supported, ctx.citations = prompt.dont_know(ctx.language, ctx.roman), False, []
         reason = ("The model found no answer in the sources." if citations.is_dont_know(checked["answer"])
@@ -484,5 +486,8 @@ def run(ctx: RunContext, node: Node, graph: Graph) -> Iterator[dict]:
                       reason="No sentence of the model's answer was backed by the source it cited.")
     rechecked = citations.check(verified["answer"], evidence)  # keep only citations still used
     ctx.answer, ctx.citations, ctx.supported = rechecked["answer"], rechecked["citations"], bool(rechecked["citations"])
+    if partial and ctx.supported:
+        ctx.partial = True
+        ctx.answer = f"{ctx.answer} {prompt.missing_note(ctx.language, ctx.roman)}"
     return finish(mode="rag", model_called=True, invalid_markers=checked["invalid_markers"], claims=ctx.claims,
-                  claims_removed=verified["removed"])
+                  claims_removed=verified["removed"], partial=ctx.partial)
