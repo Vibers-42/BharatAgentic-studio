@@ -96,7 +96,7 @@ export default {
     tokens: "{inp} ఇన్ · {out} అవుట్", est: " (అంచనా)", page: "పే. {page} · ", chunk: "భాగం {n}", openSource: "మూలాన్ని తెరవండి",
     showCitation: "మూలం {n} చూపించండి", removed: "{n} వాక్యం(లు) తొలగించబడ్డాయి: ఉదహరించిన మూలం వాటిని సమర్థించలేదు",
     masked: "AI చూడకముందే వ్యక్తిగత సమాచారం దాచబడింది: {kinds}.", estimates: "అంచనాలు, బిల్లు కాదు.",
-    noApiCost: "API ఖర్చు లేదు", noPrice: "ప్రచురించిన ధర లేదు", toolCalls: "టూల్ కాల్స్", running: "నడుస్తోంది…",
+    noApiCost: "API ఖర్చు లేదు", noPrice: "ప్రచురించిన ధర లేదు", toolCalls: "టూల్ కాల్స్", agentSteps: "ఏజెంట్ ఎలా పని చేసింది", stepSearch: "వెతికింది", stepTool: "వాడింది", stepAnswer: "సమాధానానికి సిద్ధం", stepPassages: "{n} భాగాలు", stepRepeated: "మళ్ళీ అదే, ఆపింది", running: "నడుస్తోంది…",
     tokensTitle: "ఇన్‌పుట్ / అవుట్‌పుట్ టోకెన్లు", resultReturned: "ఫలితం వచ్చింది", sqlRows: "SQL మరియు వరుసలు",
   },
   speak: {

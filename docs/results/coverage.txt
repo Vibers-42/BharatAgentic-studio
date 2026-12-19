@@ -34,18 +34,19 @@ api/app/models/pricing.py                        25      0   100%
 api/app/models/tokens.py                         15      4    73%
 api/app/pii.py                                   35      2    94%
 api/app/pipeline/__init__.py                      0      0   100%
-api/app/pipeline/context.py                      41      0   100%
+api/app/pipeline/context.py                      42      0   100%
 api/app/pipeline/designer.py                    123      4    97%
 api/app/pipeline/engine.py                       33      1    97%
 api/app/pipeline/graph.py                        27      0   100%
+api/app/pipeline/planning.py                     72      6    92%
 api/app/pipeline/stages/__init__.py               0      0   100%
-api/app/pipeline/stages/agent.py                236     17    93%
+api/app/pipeline/stages/agent.py                323     20    94%
 api/app/pipeline/stages/guardrails.py            54      1    98%
 api/app/pipeline/stages/guardrails_words.py      12      0   100%
 api/app/pipeline/stages/input.py                 46      1    98%
 api/app/pipeline/stages/output.py                16      0   100%
-api/app/pipeline/stages/router.py                66     10    85%
-api/app/pipeline/validate.py                     72      3    96%
+api/app/pipeline/stages/router.py                70     10    86%
+api/app/pipeline/validate.py                     75      3    96%
 api/app/rag/__init__.py                           0      0   100%
 api/app/rag/chunker.py                           43      1    98%
 api/app/rag/citations.py                         27      0   100%
@@ -91,4 +92,4 @@ api/app/tools/runner.py                          87     10    89%
 api/app/usage.py                                  5      0   100%
 api/app/versions.py                              69      2    97%
 -----------------------------------------------------------------
-TOTAL                                          4912    615    87%
+TOTAL                                          5079    624    88%

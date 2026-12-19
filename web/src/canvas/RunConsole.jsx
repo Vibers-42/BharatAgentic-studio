@@ -20,6 +20,7 @@ function describe(ev) {
       if (ev.status === "blocked") return `${name} blocked: ${ev.detail?.reason || "question refused"}`;
       return `${name} ${ev.status}${ev.ms !== undefined && ev.status !== "running" ? ` in ${secs(ev.ms)}` : ""}`;
     }
+    case "agent_step": return `step ${ev.step}: ${ev.action === "search" ? `search "${ev.query}" → ${ev.passages ?? 0} passages` : ev.action === "tool" ? `use ${ev.tool}` : "answer"}${ev.thought ? ` (${ev.thought})` : ""}`;
     case "tool_call": return `${ev.node_id} called ${ev.tool}(${JSON.stringify(ev.args)})`;
     case "tool_result": return ev.ok ? `${ev.node_id} returned ${ev.output.length > 90 ? `${ev.output.slice(0, 90)}…` : ev.output}` : `${ev.node_id} failed: ${ev.error}`;
     case "fallback": return `${ev.from} failed (${ev.code}); ${ev.to} answers instead`;

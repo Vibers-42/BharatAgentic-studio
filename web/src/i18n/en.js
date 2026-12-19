@@ -90,7 +90,7 @@ export default {
     tokens: "{inp} in · {out} out", est: " (est.)", page: "p. {page} · ", chunk: "chunk {n}", openSource: "Open source",
     showCitation: "Show citation {n}", removed: "{n} sentence(s) removed: the cited source did not back them",
     masked: "Personal data hidden before the AI saw it: {kinds}.", estimates: "Estimates, not a bill.",
-    noApiCost: "No API cost", noPrice: "No published price", toolCalls: "Tool calls", running: "running…",
+    noApiCost: "No API cost", noPrice: "No published price", toolCalls: "Tool calls", agentSteps: "How the agent worked", stepSearch: "Searched", stepTool: "Used", stepAnswer: "Ready to answer", stepPassages: "{n} passages", stepRepeated: "repeated, stopped", running: "running…",
     tokensTitle: "input / output tokens", resultReturned: "result returned", sqlRows: "SQL and rows",
   },
   speak: {

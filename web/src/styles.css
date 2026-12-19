@@ -860,3 +860,11 @@ html, body { overflow-x: hidden; }
   pre, code, .mono { overflow-wrap: anywhere; white-space: pre-wrap; }
 }
 .feature h2, .models h2 { font-size: 14px; font-weight: 600; }
+
+/* Model-driven agent: the steps it chose */
+.agent-steps { margin: 0 0 8px; font-size: 12.5px; }
+.agent-steps summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.agent-steps ol { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.agent-steps li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 10px; border-radius: 9px; background: var(--panel-2); border: 1px solid var(--border); min-width: 0; overflow-wrap: anywhere; }
+.agent-steps li > .icon { flex: none; margin-top: 2px; color: var(--accent); }
+.agent-steps .step-thought { display: block; margin-top: 2px; }

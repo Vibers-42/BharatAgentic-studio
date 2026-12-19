@@ -17,6 +17,7 @@ from ...rag import citations, claims, conversation, embeddings, prompt, store
 from ...rag.retrieve import BROAD_MAX, retrieve
 from ...rag.store import Chunk
 from ...tools import approvals, planner, runner
+from .. import planning
 from ..context import RunContext
 from ..graph import SOURCE_TYPES, TOOL_TYPES, Graph, Node
 
@@ -127,36 +128,144 @@ def _use_tools(ctx: RunContext, node: Node, relevant: list[Chunk]) -> Iterator[d
             break
     if problem:
         ctx.warnings.append(problem)
-    connected = {n.id: n for n in ctx.tools}
     as_sources = []
     for call in calls:
-        yield {"type": "tool_call", "stage": "agent", "node_id": call.node_id, "tool": call.tool, "args": call.args}
-        spec = next((t for t in offered if t.get("node_id") == call.node_id and t.get("tool") == call.tool), {})
-        if spec.get("read_only") is False:
-            label = runner.label(connected[call.node_id], call.tool)
-            decision = yield from _ask_approval(ctx, call, label)
-            if decision != "approved":
-                why = {"denied": "the user denied it", "timeout": "nobody approved it in time",
-                       "unavailable": "approval needs the live chat or builder run"}[decision]
-                result = {"node_id": call.node_id, "tool": call.tool, "args": call.args, "ok": False, "denied": True,
-                          "error": f"Not run: {why}. Nothing was changed.", "ms": 0}
-                ctx.tool_calls.append(result)
-                yield {"type": "tool_result", "stage": "agent", **result}
-                # The model must tell the user the action did not happen, citing this.
-                as_sources.append(Chunk(-(len(as_sources) + 1), call.node_id, f"{label} (tool)", 0, None,
-                                        f"The action {label} with {call.args} was NOT carried out because {why}. "
-                                        "Nothing was changed.", 1.0))
-                continue
-        result = runner.run(call, connected)
-        ctx.tool_calls.append(result)
-        yield {"type": "tool_result", "stage": "agent", **result}
-        if result["ok"]:
-            label = runner.label(connected[call.node_id], call.tool)
-            # A tool result becomes a numbered source the model must cite; negative ids have no stored vector,
-            # so the claim check verifies its numbers only.
-            as_sources.append(Chunk(-(len(as_sources) + 1), call.node_id, f"{label} (tool)", 0, None,
-                                    f"Tool {label} was called with {call.args} and returned: {result['output']}", 1.0))
+        chunk = yield from _run_call(ctx, call, offered, -(len(as_sources) + 1))
+        if chunk:
+            as_sources.append(chunk)
     return as_sources
+
+
+def _run_call(ctx: RunContext, call, offered: list[dict], chunk_id: int) -> Iterator[dict]:
+    """Run one tool call (asking for approval first when it changes data). Yields tool_call / tool_result events
+    and returns its result as a numbered source the answer must cite, or None when the tool failed."""
+    connected = {n.id: n for n in ctx.tools}
+    label = runner.label(connected[call.node_id], call.tool)
+    yield {"type": "tool_call", "stage": "agent", "node_id": call.node_id, "tool": call.tool, "args": call.args}
+    spec = next((t for t in offered if t.get("node_id") == call.node_id and t.get("tool") == call.tool), {})
+    if spec.get("read_only") is False:
+        decision = yield from _ask_approval(ctx, call, label)
+        if decision != "approved":
+            why = {"denied": "the user denied it", "timeout": "nobody approved it in time",
+                   "unavailable": "approval needs the live chat or builder run"}[decision]
+            result = {"node_id": call.node_id, "tool": call.tool, "args": call.args, "ok": False, "denied": True,
+                      "error": f"Not run: {why}. Nothing was changed.", "ms": 0}
+            ctx.tool_calls.append(result)
+            yield {"type": "tool_result", "stage": "agent", **result}
+            # The model must tell the user the action did not happen, citing this.
+            return Chunk(chunk_id, call.node_id, f"{label} (tool)", 0, None,
+                         f"The action {label} with {call.args} was NOT carried out because {why}. "
+                         "Nothing was changed.", 1.0)
+    result = runner.run(call, connected)
+    ctx.tool_calls.append(result)
+    yield {"type": "tool_result", "stage": "agent", **result}
+    if not result["ok"]:
+        return None
+    # A tool result becomes a numbered source the model must cite; negative ids have no stored vector,
+    # so the claim check verifies its numbers only.
+    return Chunk(chunk_id, call.node_id, f"{label} (tool)", 0, None,
+                 f"Tool {label} was called with {call.args} and returned: {result['output']}", 1.0)
+
+
+def _plan(ctx: RunContext, node: Node) -> Iterator[dict]:
+    """Model-driven agent: the model chooses each step (search with its own query, call a tool, or answer) for
+    at most planning.MAX_STEPS steps. Yields agent_step events (and the tool events), and returns everything
+    found as numbered evidence for the cited answer. Search only reaches the connected, authorized sources and
+    tools only the ones drawn into the agent, exactly as with the fixed router."""
+    searchable = _searchable(ctx) if ctx.sources else {}
+    offered = runner.describe(ctx.tools) if ctx.tools else []
+    for unavailable in [t for t in offered if t.get("error")]:
+        ctx.warnings.append(f"Tool {unavailable['node_id']} is unavailable: {unavailable['error']}")
+    documents = planning.document_names(ctx.sources)
+    evidence: dict[int, Chunk] = {}
+    findings: list[str] = []
+    done: set[str] = set()
+    question = _with_history(ctx)
+
+    def record(step: planning.Step, number: int, found: str, **extra) -> dict:
+        entry = {"step": number, "action": step.action, "thought": step.thought, "found": found, **extra}
+        if step.action == "search":
+            entry["query"] = step.query
+        if step.action == "tool":
+            entry.update(node_id=step.node_id, tool=step.tool, args=step.args)
+        ctx.plan_steps.append(entry)
+        return {"type": "agent_step", "stage": "agent", "node_id": node.id, **entry}
+
+    def search(query: str) -> tuple[list[Chunk], str]:
+        relevant, _ = retrieve(query, list(searchable), ctx.scope)
+        new = [c for c in _to_nodes(relevant, searchable) if c.id not in evidence]
+        for c in new:
+            evidence[c.id] = c
+        if not relevant:
+            return new, f'Search "{query}": nothing relevant in the documents.'
+        if not new:
+            return new, f'Search "{query}": nothing new (only passages already found above).'
+        shown = "; ".join(f"[{c.file_name}{f' p.{c.page}' if c.page else ''}] {c.content[:planning.PASSAGE_CHARS]}"
+                          for c in relevant[:3])
+        return new, f'Search "{query}": {shown}'
+
+    stop_reason, repeats = "turn_limit", 0
+    for number in range(1, planning.MAX_STEPS + 1):
+        step_prompt = planning.prompt(question, documents, offered, findings, planning.MAX_STEPS - number + 1)
+        # A reasoning model sometimes replies with no text at all: ask once more before giving up on planning.
+        for _attempt in range(planning.STEP_ATTEMPTS):
+            text = yield from _generate(ctx, node, planning.SYSTEM, step_prompt, "plan_step", stream_text=False)
+            step, problem = planning.parse(text, offered)
+            if not planning.unreadable(problem):
+                break
+        if problem:
+            ctx.warnings.append(f"Step {number}: {problem}")
+            stop_reason = "unreadable"
+            break
+        if step.action == "answer":
+            yield record(step, number, "")
+            stop_reason = "answer"
+            break
+        if step.key() in done:
+            # First repeat: tell the model and let it choose something else; a second repeat ends the planning.
+            repeats += 1
+            if repeats > 1:
+                yield record(step, number, "Already done; stopped to avoid a loop.", repeated=True)
+                stop_reason = "repeated"
+                break
+            found = (f'You already did this step ({step.action} "{step.query or step.tool}"). Do not repeat it: '
+                     "search for another part of the question, use a tool, or answer.")
+            findings.append(found)
+            yield record(step, number, found, repeated=True)
+            continue
+        done.add(step.key())
+        if step.action == "search":
+            if not searchable:
+                found = "No documents are connected to this agent."
+                new = []
+            else:
+                new, found = search(step.query)
+            findings.append(found)
+            yield record(step, number, found, passages=len(new))  # new passages this search added
+        else:
+            from ...tools.runner import ToolCall
+            chunk_id = min([c for c in evidence if c < 0], default=0) - 1
+            chunk = yield from _run_call(ctx, ToolCall(step.node_id, step.tool, step.args), offered, chunk_id)
+            if chunk:
+                evidence[chunk.id] = chunk
+            found = f"Tool {step.tool}: " + (chunk.content if chunk else f"failed: {ctx.tool_calls[-1].get('error')}")
+            findings.append(found)
+            yield record(step, number, found)
+
+    # Safety net: the whole question is always searched too (one embedding search, no model call), so planning only
+    # adds to what the fixed router would find: a model that answers at once, stops early, returns nothing, or
+    # chases a part the documents do not have still gets the passages that answer the rest.
+    searched = {s.get("query", "").lower().strip() for s in ctx.plan_steps if s["action"] == "search"}
+    if searchable and ctx.question.lower().strip() not in searched:
+        new, found = search(ctx.question)
+        yield record(planning.Step(action="search", query=ctx.question, thought="The whole question, searched too."),
+                     len(ctx.plan_steps) + 1, found, passages=len(new), automatic=True)
+    ctx.retrieval_info = {"planned": True, "stop": stop_reason, "max_steps": planning.MAX_STEPS,
+                          "queries": [s["query"] for s in ctx.plan_steps if s["action"] == "search"]}
+    # Documents first (best first), then tool results in the order they ran.
+    docs = sorted((c for c in evidence.values() if c.id >= 0), key=lambda c: c.similarity, reverse=True)
+    tools_found = sorted((c for c in evidence.values() if c.id < 0), key=lambda c: -c.id)
+    return docs + tools_found
 
 
 def _searchable(ctx: RunContext) -> dict[str, str]:
@@ -291,9 +400,15 @@ def run(ctx: RunContext, node: Node, graph: Graph) -> Iterator[dict]:
             _account(ctx)
         return {**detail, **extra, "tool_calls": ctx.tool_calls, "generation": ctx.generation, "cost": ctx.cost}
 
+    # Model-driven agent: the model plans its own searches and tool calls, then the cited answer is written below.
+    planned: list[Chunk] = []
+    if ctx.route == "plan":
+        planned = yield from _plan(ctx, node)
+        detail["plan"] = {"steps": ctx.plan_steps, **ctx.retrieval_info}
+
     # Search only the connected sources; an unconnected source is never passed to retrieve().
     relevant: list[Chunk] = []
-    if ctx.sources and ctx.route != "direct":
+    if ctx.sources and ctx.route not in ("direct", "plan"):
         searchable = _searchable(ctx)
         relevant, candidates = _retrieve(ctx, searchable)
         relevant, candidates = _to_nodes(relevant, searchable), _to_nodes(candidates, searchable)
@@ -311,10 +426,10 @@ def run(ctx: RunContext, node: Node, graph: Graph) -> Iterator[dict]:
     tool_sources: list[Chunk] = []
     if ctx.route == "tool" and ctx.tools:
         tool_sources = yield from _use_tools(ctx, node, relevant)
-    evidence = relevant + tool_sources
+    evidence = relevant + tool_sources + planned
 
     # Direct answer: nothing to retrieve or compute; no citations, marked as not from your sources.
-    if ctx.route == "direct" or (not ctx.sources and not tool_sources):
+    if ctx.route == "direct" or (not ctx.sources and not tool_sources and not planned):
         system = (prompt.about_system if ctx.about_app else prompt.direct_system)(ctx.language, node.config.get("instructions"), ctx.roman)
         yield from _generate(ctx, node, system, _with_history(ctx), "answer", stream_text=True)
         ctx.answer = ctx.generations[-1].text

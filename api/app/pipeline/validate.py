@@ -94,6 +94,10 @@ def validate_graph(graph: Graph) -> list[dict]:
         if not isinstance(ref, int) or isinstance(ref, bool):
             errors.append(_error("sql_no_connection", f"Database tool '{n.id}' has no database picked. Choose one of "
                                  "the project's databases in its settings.", n.id))
+    mode = main["router"][0].config.get("mode")
+    if mode is not None and mode not in ("rules", "model"):
+        errors.append(_error("bad_router_mode", f"Router mode '{mode}' is not known. Use 'rules' (fixed rules) or "
+                             "'model' (the model plans the steps).", main_id["router"]))
     lang = main["agent"][0].config.get("language")
     if lang is not None and lang not in LANGUAGES:
         errors.append(_error("bad_language", f"Agent language '{lang}' is not supported. "

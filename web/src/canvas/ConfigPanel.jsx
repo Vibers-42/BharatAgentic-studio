@@ -15,7 +15,7 @@ const CHECKS = [
 
 const ABOUT = {
   input: "Receives the question and detects its language (English, Telugu or Hindi).",
-  router: "Chooses the path: search the sources, call a tool, or answer directly. The rules are shown in the run log.",
+  router: "Chooses the path: search the sources, call a tool, or answer directly. Each decision is shown in the run log.",
   output: "Packs the answer with citations, tokens, cost and the model that answered.",
   tool_calculator: "Exact arithmetic for amounts in your documents: + − × ÷, percentages (18% of 4500), round, min, max, sqrt. The agent's model decides the expression; the calculator computes it safely (no code runs).",
 };
@@ -94,6 +94,18 @@ export default function ConfigPanel({ node, models, project, sources = [], canEd
       )}
 
       {ABOUT[type] && <p className="muted">{ABOUT[type]}</p>}
+
+      {type === "router" && (
+        <Field label="How it decides" hint={config.mode === "model"
+          ? "The model plans each step: it writes its own searches, calls tools with numbers it found, and stops when it can answer (at most 4 steps). Answers still cite your documents."
+          : "Fixed rules pick one path: search, one tool, or answer directly. Fast and predictable."}>
+          <select value={config.mode || "rules"} disabled={!canEdit} aria-label="Router mode"
+            onChange={(e) => onConfig(e.target.value === "model" ? { ...config, mode: "model" } : (({ mode, ...rest }) => rest)(config))}>
+            <option value="rules">Fixed rules</option>
+            <option value="model">The model plans the steps</option>
+          </select>
+        </Field>
+      )}
 
       {type === "agent" && (
         <>

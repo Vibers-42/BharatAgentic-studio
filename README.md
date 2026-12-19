@@ -40,6 +40,10 @@ with control over privacy and spending.
    project and per conversation (warning at 80%, stop at 100%).
 8. **Teams.** Accounts, company workspaces, roles, invitations, shared projects and private conversations, with
    every request checked on the server.
+9. **The model can plan the steps.** Set the Router to *The model plans the steps*: the model writes its own
+   searches (in English, even for a Telugu question), splits a question with several parts, calls the calculator
+   with the numbers it found, and stops when it can answer, at most 4 steps. Each step is shown under the answer
+   ("How the agent worked"), and the answer still has to cite the documents.
 
 | Generate an agent | Approval before an action | Spend limit |
 |---|---|---|
@@ -54,8 +58,9 @@ The main pieces of the [PRD](docs/final-product/PRD.md) that the prototype does 
 - **More databases**: the prototype connects SQLite and Postgres read-only behind a SQL guard; MySQL and MongoDB,
   encrypted stored credentials and approved writes are still to come.
 - **Sign in with GitHub and Google**, and private GitHub repositories as knowledge through the GitHub sign-in.
-- **A model-driven agent**: the model plans over several steps (search, query a database, calculate, answer)
-  instead of the prototype's fixed router, with subagents and turn limits.
+- **A fuller model-driven agent**: the prototype's planner (router mode "The model plans the steps") already chooses
+  its own searches and tool calls for up to 4 steps; subagents, longer plans and database writes inside a plan are
+  still to come.
 - **Open tools and MCP**: web search, HTTP requests, date and time, and any MCP server added from the UI.
 - **Better retrieval**: keyword and vector search together with reranking, background ingestion, object storage.
 - **Operations**: API tokens, HTTPS, monitoring and backups for a hosted deployment.
