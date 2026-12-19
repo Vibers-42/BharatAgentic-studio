@@ -29,23 +29,35 @@ export function ResultTable({ columns = [], rows = [], truncated, changed }) {
 
 // One form for PostgreSQL and MySQL: they need the same details (MySQL's default port is 3306).
 function ServerForm({ engine, busy, onSubmit, onCancel }) {
-  const port = engine === "mysql" ? 3306 : 5432;
-  const [f, setF] = useState({ ...EMPTY_PG, port: String(port) });
+  const mongo = engine === "mongodb";
+  const port = engine === "mysql" ? 3306 : mongo ? 27017 : 5432;
+  const [f, setF] = useState({ ...EMPTY_PG, port: String(port), ...(mongo ? { auth_source: "admin", tls: false } : {}) });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
-    <form className="card stack" onSubmit={(e) => { e.preventDefault(); onSubmit({ ...f, port: Number(f.port) || port }); }}>
-      <strong>{engine === "mysql" ? t("db.connectMy") : t("db.connectPg")}</strong>
+    <form className="card stack" onSubmit={(e) => {
+      e.preventDefault();
+      const { sslmode, ...rest } = f;
+      onSubmit(mongo ? { ...rest, port: Number(f.port) || port } : { ...f, port: Number(f.port) || port });
+    }}>
+      <strong>{engine === "mysql" ? t("db.connectMy") : mongo ? t("db.connectMongo") : t("db.connectPg")}</strong>
       <div className="form-grid">
         <label className="field"><span className="field-label">{t("projects.name")}</span><input value={f.name} onChange={set("name")} placeholder={t("db.namePlaceholder")} required /></label>
         <label className="field"><span className="field-label">{t("db.host")}</span><input value={f.host} onChange={set("host")} required /></label>
         <label className="field"><span className="field-label">{t("db.port")}</span><input value={f.port} onChange={set("port")} inputMode="numeric" /></label>
         <label className="field"><span className="field-label">{t("db.database")}</span><input value={f.dbname} onChange={set("dbname")} required /></label>
-        <label className="field"><span className="field-label">{t("usage.user")}</span><input value={f.user} onChange={set("user")} autoComplete="off" required /></label>
+        <label className="field"><span className="field-label">{t("usage.user")}</span><input value={f.user} onChange={set("user")} autoComplete="off" required={!mongo} /></label>
         <label className="field"><span className="field-label">{t("db.password")}</span><input type="password" value={f.password} onChange={set("password")} autoComplete="new-password" /></label>
-        <label className="field"><span className="field-label">{t("db.ssl")}</span>
-          <select value={f.sslmode} onChange={set("sslmode")}>{["prefer", "require", "disable", "verify-full"].map((m) => <option key={m}>{m}</option>)}</select></label>
+        {mongo ? (
+          <>
+            <label className="field"><span className="field-label">{t("db.authSource")}</span><input value={f.auth_source} onChange={set("auth_source")} /></label>
+            <label className="check-row"><input type="checkbox" checked={f.tls} onChange={(e) => setF({ ...f, tls: e.target.checked })} /> TLS</label>
+          </>
+        ) : (
+          <label className="field"><span className="field-label">{t("db.ssl")}</span>
+            <select value={f.sslmode} onChange={set("sslmode")}>{["prefer", "require", "disable", "verify-full"].map((m) => <option key={m}>{m}</option>)}</select></label>
+        )}
       </div>
-      <span className="field-hint">{t("db.pgHint")}</span>
+      <span className="field-hint">{mongo ? t("db.mongoHint") : t("db.pgHint")}</span>
       <div className="row-wrap">
         <button className="btn" disabled={busy}>{t("db.testSave")}</button>
         <button type="button" className="btn ghost" onClick={onCancel}>{t("common.cancel")}</button>
@@ -56,7 +68,8 @@ function ServerForm({ engine, busy, onSubmit, onCancel }) {
 
 function Connection({ db, project, busy, run, ask }) {
   const [open, setOpen] = useState(false);
-  const [sql, setSql] = useState(() => (db.tables[0] ? `SELECT * FROM ${db.tables[0].name} LIMIT 10` : ""));
+  const [sql, setSql] = useState(() => (!db.tables[0] ? "" : db.engine === "mongodb"
+    ? JSON.stringify({ collection: db.tables[0].name, filter: {}, limit: 10 }) : `SELECT * FROM ${db.tables[0].name} LIMIT 10`));
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const allowed = db.allowed_tables?.length ? db.allowed_tables : db.tables.map((x) => x.name);
@@ -99,11 +112,11 @@ function Connection({ db, project, busy, run, ask }) {
           </div>
           {manage && (
             <div className="row-wrap">
-              <label className="check-row">
+              {db.engine !== "mongodb" && <label className="check-row">
                 <input type="checkbox" checked={db.allow_write} disabled={!!busy}
                   onChange={(e) => patch({ allow_write: e.target.checked }, t("db.savingWrite", { name: db.name }))} />
                 {t("db.allowWrite")}
-              </label>
+              </label>}
               <label className="check-row">{t("db.rowsPer")}
                 <select value={db.row_limit} disabled={!!busy} onChange={(e) => patch({ row_limit: Number(e.target.value) }, t("db.savingRows", { name: db.name }))}>
                   {[10, 25, 50, 100, 200].map((n) => <option key={n}>{n}</option>)}
@@ -140,7 +153,7 @@ export default function Databases({ project }) {
   const [dbs, setDbs] = useState(null);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState(null);
-  const [pgOpen, setPgOpen] = useState(""); // "", "postgres" or "mysql"
+  const [pgOpen, setPgOpen] = useState(""); // "", "postgres", "mysql" or "mongodb"
   const [ask, dialog] = useConfirm();
   const load = useCallback(() => api(`/projects/${project.id}/databases`).then(setDbs).catch((err) => setMsg({ tone: "err", text: err.message })), [project.id]);
   useEffect(() => { load(); }, [load]);
@@ -172,6 +185,7 @@ export default function Databases({ project }) {
               <input type="file" accept=".sqlite,.sqlite3,.db" className="sr-only" disabled={!!busy} onChange={(e) => { uploadSqlite(e.target.files?.[0]); e.target.value = ""; }} /></label>
             <button className="btn sm" disabled={!!busy} onClick={() => setPgOpen(pgOpen === "postgres" ? "" : "postgres")}><Icon name="plus" size={13} /> PostgreSQL</button>
             <button className="btn sm" disabled={!!busy} onClick={() => setPgOpen(pgOpen === "mysql" ? "" : "mysql")}><Icon name="plus" size={13} /> MySQL</button>
+            <button className="btn sm" disabled={!!busy} onClick={() => setPgOpen(pgOpen === "mongodb" ? "" : "mongodb")}><Icon name="plus" size={13} /> MongoDB</button>
           </div>
         )}
       </header>

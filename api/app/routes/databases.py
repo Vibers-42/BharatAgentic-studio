@@ -38,6 +38,17 @@ class MySQLRequest(PostgresRequest):
     port: int = 3306
 
 
+class MongoRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    host: Annotated[str, Field(max_length=300)]
+    port: int = 27017
+    dbname: Annotated[str, Field(max_length=300)]
+    user: Annotated[str, Field(max_length=300)] = ""
+    password: Annotated[str, Field(max_length=200)] = ""
+    auth_source: Annotated[str, Field(max_length=100)] = "admin"
+    tls: bool = False
+
+
 class UpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     allow_write: bool | None = None
@@ -123,6 +134,21 @@ def add_mysql(project_id: int, req: MySQLRequest, user: User = Depends(current_u
     return _save(project_id, user, req.name, "mysql", secret, summary, schema)
 
 
+@router.post("/projects/{project_id}/databases/mongodb", status_code=201)
+def add_mongodb(project_id: int, req: MongoRequest, user: User = Depends(current_user)):
+    """A read-only MongoDB connection (find and safe aggregation only; see mongo.py)."""
+    require_project(user, project_id, "manage")
+    secret = {"host": req.host.strip(), "port": req.port, "dbname": req.dbname.strip(), "user": req.user.strip(),
+              "password": req.password, "auth_source": req.auth_source.strip() or "admin", "tls": req.tls}
+    try:
+        schema = databases.read_schema("mongodb", secret)  # test before saving: a connection that fails is not kept
+    except databases.DatabaseError as exc:
+        raise HTTPException(400, str(exc))
+    who = f"{secret['user']}@" if secret["user"] else ""
+    summary = f"MongoDB · {who}{secret['host']}:{secret['port']}/{secret['dbname']} · read-only"
+    return _save(project_id, user, req.name, "mongodb", secret, summary, schema)
+
+
 def _store_sqlite(project_id: int, data: bytes) -> Path:
     folder = _db_dir(project_id)
     folder.mkdir(parents=True, exist_ok=True)
@@ -185,6 +211,8 @@ def update_connection(connection_id: int, req: UpdateRequest, user: User = Depen
     sets, args = [], []
     if req.name is not None:
         sets.append("name = %s"); args.append(req.name.strip())
+    if req.allow_write and row["engine"] == "mongodb":
+        raise HTTPException(400, "MongoDB connections are read-only.")
     if req.allow_write is not None:
         sets.append("allow_write = %s"); args.append(req.allow_write)
     if req.allowed_tables is not None:

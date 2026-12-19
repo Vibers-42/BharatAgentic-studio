@@ -4,6 +4,7 @@
   sets allow_write; a tool that changes data additionally waits for the user's approval (agent stage);
 - each call has its own result or error, so one failing tool does not stop the answer."""
 
+import json
 import time
 from dataclasses import dataclass
 
@@ -45,6 +46,13 @@ def _sql_tools(node: Node) -> list[dict]:
     node.config.setdefault("name", rec.name)
     engine = databases.ENGINE_NAMES.get(rec.engine, rec.engine)
     schema = databases.schema_text(databases.cached_schema(rec.id), rec.allowed_tables)
+    if rec.engine == "mongodb":
+        return [{"node_id": node.id, "tool": "mongo_query", "read_only": True, "args": {"query": "object"},
+                 "description": f"Run ONE read-only MongoDB query on '{rec.name}'. query is a JSON object: "
+                                "{\"collection\": name, \"filter\": {...}, \"projection\": {...}, \"sort\": {field: 1|-1}, "
+                                "\"limit\": n} for a find, or {\"collection\": name, \"pipeline\": [stages]} for an "
+                                "aggregation ($match, $group, $sort, $limit, $project, $count, $unwind, $lookup). "
+                                f"Collections and fields: {schema}. At most {rec.row_limit} documents come back."}]
     out = [{"node_id": node.id, "tool": "sql_query", "read_only": True, "args": {"sql": "string"},
             "description": f"Run ONE read-only {engine} SELECT on the database '{rec.name}'. Tables: {schema}. "
                            f"At most {rec.row_limit} rows come back."}]
@@ -115,13 +123,18 @@ def run(call: ToolCall, connected: dict[str, Node], project_id: int | None = Non
                 raise PermissionError(f"Tool '{call.tool}' is not read-only; this node only allows read-only tools.")
             result["output"] = mcp_client.call_tool(server, call.tool, call.args, **_mcp_kw(server, project_id))
         elif node.type == "tool_sql":
-            if call.tool not in ("sql_query", "sql_execute"):
+            if call.tool not in ("sql_query", "sql_execute", "mongo_query"):
                 raise PermissionError(f"Node '{node.id}' is a database; it has no tool '{call.tool}'.")
             rec = databases.load(int(node.config.get("connection_ref")))
+            if (call.tool == "mongo_query") != (rec.engine == "mongodb"):
+                raise PermissionError(f"'{call.tool}' does not match this {databases.ENGINE_NAMES.get(rec.engine)} database.")
             write = call.tool == "sql_execute"
             if write and not (rec.allow_write and node.config.get("allow_write") is True):
                 raise PermissionError("Writing is not switched on for this database.")
-            out = databases.run_query(rec, str(call.args.get("sql", "")), write=write)
+            query = call.args.get("query") if rec.engine == "mongodb" else call.args.get("sql", "")
+            if isinstance(query, (dict, list)):
+                query = json.dumps(query, ensure_ascii=False)
+            out = databases.run_query(rec, str(query or ""), write=write)
             result["output"] = databases.as_text(out)
             result["table"] = {"columns": out["columns"], "rows": out["rows"][:20], "truncated": out["truncated"]
                                or len(out["rows"]) > 20, "changed": out["changed"], "sql": out["sql"]}

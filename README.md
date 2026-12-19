@@ -55,8 +55,9 @@ with control over privacy and spending.
 
 The main pieces of the [PRD](docs/final-product/PRD.md) that the prototype does not have yet:
 
-- **MongoDB**: the prototype connects SQLite, PostgreSQL and MySQL (encrypted credentials, a SQL guard, read-only by
-  default, writes only after a person approves); MongoDB, which is not SQL, needs its own query tool.
+- **Database writes for MongoDB**: SQLite, PostgreSQL and MySQL (encrypted credentials, a SQL guard, read-only by
+  default, writes only after a person approves) and MongoDB (read-only: one find or a safe aggregation) are connected;
+  approved MongoDB writes are still to come.
 - **A fuller model-driven agent**: the prototype's planner (router mode "The model plans the steps") already chooses
   its own searches and tool calls for up to 4 steps; subagents, longer plans and database writes inside a plan are
   still to come.

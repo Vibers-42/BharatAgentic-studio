@@ -35,6 +35,7 @@ ACTIONS = {
     ("POST", "/projects/{project_id}/databases/postgres"): "database.added",
     ("POST", "/projects/{project_id}/databases/sqlite"): "database.added",
     ("POST", "/projects/{project_id}/databases/mysql"): "database.added",
+    ("POST", "/projects/{project_id}/databases/mongodb"): "database.added",
     ("POST", "/projects/{project_id}/databases/demo"): "database.added",
     ("PATCH", "/databases/{connection_id}"): "database.changed",
     ("DELETE", "/databases/{connection_id}"): "database.removed",
