@@ -1,5 +1,8 @@
 // English. Every key here must also exist in te.js and hi.js (checked by i18n.test.js).
+import screens from "./en-screens.js";
+
 export default {
+  ...screens,
   common: {
     loading: "Loading…", save: "Save", cancel: "Cancel", close: "Close", delete: "Delete", confirm: "Please confirm",
     refresh: "Refresh", language: "Language", signIn: "Sign in", signOut: "Sign out", next: "Next", back: "Back",

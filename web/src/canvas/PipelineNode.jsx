@@ -7,11 +7,12 @@
 import { Handle, Position } from "@xyflow/react";
 import Icon from "../Icon.jsx";
 import { NODE_KINDS, summary } from "./graphModel.js";
+import { t } from "../i18n/index.js";
 
-const STATUS_TEXT = {
-  running: "Running", done: "Done", blocked: "Blocked", skipped: "Skipped", error: "Failed",
-  searched: "Searched", cited: "Cited", called: "Called",
-};
+// "builder.status.running" etc.; an unknown status shows as it is.
+const statusText = (s) => { const k = `builder.status.${s}`; const v = t(k); return v === k ? s : v; };
+// The block's name in the chosen language ("builder.kinds.agent"), else the English label from graphModel.
+export const kindLabel = (kind, fallback) => { const k = `builder.kinds.${kind}`; const v = t(k); return v === k ? fallback : v; };
 
 const KIND_ICON = {
   input: "input", guardrails: "guardrails", router: "router", agent: "agent", output: "output",
@@ -22,30 +23,30 @@ function SourceLine({ data }) {
   const info = data.source;
   if (!info) {
     const wanted = data.config.title;  // set by a generated agent: what this block should hold
-    return <span className="node-line warn" title={wanted}><Icon name="alert" size={13} /> {wanted ? `Add: ${wanted}` : "Choose project knowledge"}</span>;
+    return <span className="node-line warn" title={wanted}><Icon name="alert" size={13} /> {wanted ? t("builder.add", { what: wanted }) : t("builder.chooseKnowledge")}</span>;
   }
   if (info.status !== "ready") return <span className="node-line warn"><Icon name="alert" size={13} /> {info.file}: {info.status}</span>;
   return (
     <span className="node-line ok" title={info.file_names?.join("\n")}>
-      <Icon name="check" size={13} /> {info.chunks} chunks · {info.file}
+      <Icon name="check" size={13} /> {t("builder.chunks", { n: info.chunks })} · {info.file}
     </span>
   );
 }
 
 function ToolLine({ data }) {
-  const t = data.tool;
-  if (!t) return null;
-  if (t.pending) return <span className="node-line running">Calling {t.tool}…</span>;
-  return t.ok ? (
-    <span className="node-line ok mono" title={t.output}>{t.tool === "calculator" ? t.output : t.table ? (t.table.changed != null ? `${t.table.changed} row(s) changed` : `${t.table.rows.length}${t.table.truncated ? "+" : ""} row(s)`) : `${t.tool} ✓`}</span>
+  const tl = data.tool;
+  if (!tl) return null;
+  if (tl.pending) return <span className="node-line running">{t("builder.calling", { tool: tl.tool })}</span>;
+  return tl.ok ? (
+    <span className="node-line ok mono" title={tl.output}>{tl.tool === "calculator" ? tl.output : tl.table ? (tl.table.changed != null ? t("db.changed", { n: tl.table.changed }) : t("builder.rows", { n: `${tl.table.rows.length}${tl.table.truncated ? "+" : ""}` })) : `${tl.tool} ✓`}</span>
   ) : (
-    <span className="node-line err" title={t.error}><Icon name="alert" size={13} /> {t.error}</span>
+    <span className="node-line err" title={tl.error}><Icon name="alert" size={13} /> {tl.error}</span>
   );
 }
 
 function agentSummary(data) {
   const c = data.config;
-  const lang = { en: "English", te: "Telugu", hi: "Hindi" }[c.language || "en"];
+  const lang = t(`analytics.langs.${c.language || "en"}`);
   return `${data.modelLabel || c.model || "groq"} · ${lang}`;
 }
 
@@ -58,21 +59,21 @@ export default function PipelineNode({ id, data, selected }) {
   const text = data.type === "agent" ? agentSummary(data) : data.kind === "pdf" ? "" : summary(data.type, data.config);
   return (
     <div className={classes.join(" ")} data-node-id={id} data-status={status || "idle"}
-      title={data.invalid?.join("\n")} aria-label={`${spec?.label || data.type} ${id}${status ? `, ${STATUS_TEXT[status] || status}` : ""}`}>
+      title={data.invalid?.join("\n")} aria-label={`${kindLabel(data.kind, spec?.label || data.type)} ${id}${status ? `, ${statusText(status)}` : ""}`}>
       {data.type !== "input" && group === "main" && <Handle type="target" id="top" position={Position.Top} />}
       {data.type === "agent" && <Handle type="target" id="left" position={Position.Left} className="side-handle" />}
       {data.type === "agent" && <Handle type="target" id="right" position={Position.Right} className="side-handle" />}
       <div className="pnode-head">
         <span className="pnode-icon"><Icon name={KIND_ICON[data.kind] || "info"} size={16} /></span>
         <span className="pnode-titles">
-          <strong>{spec?.label || data.type}</strong>
+          <strong>{kindLabel(data.kind, spec?.label || data.type)}</strong>
           <span className="pnode-id">{id}</span>
         </span>
-        {status && <span className={`pnode-status s-${status}`}>{STATUS_TEXT[status] || status}</span>}
+        {status && <span className={`pnode-status s-${status}`}>{statusText(status)}</span>}
       </div>
       {text && <div className="pnode-summary" title={text}>{text}</div>}
       {data.type === "agent" && data.config.local_only && (
-        <span className="node-line ok"><Icon name="lock" size={13} /> Local only</span>
+        <span className="node-line ok"><Icon name="lock" size={13} /> {t("projects.localOnly")}</span>
       )}
       {(data.type === "source_doc" || data.type === "source_repo") && <SourceLine data={data} />}
       {group === "tool" && <ToolLine data={data} />}

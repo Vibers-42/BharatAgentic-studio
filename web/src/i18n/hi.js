@@ -1,6 +1,9 @@
 // हिन्दी (Hindi). Drafted with a model; a Hindi speaker in the team should review the wording.
 // Product names (BharatAgent, Groq, Gemini, Qwen, GitHub, PDF) stay in English letters.
+import screens from "./hi-screens.js";
+
 export default {
+  ...screens,
   common: {
     loading: "लोड हो रहा है…", save: "सेव करें", cancel: "रद्द करें", close: "बंद करें", delete: "हटाएँ",
     confirm: "कृपया पुष्टि करें", refresh: "रीफ़्रेश", language: "भाषा", signIn: "साइन इन", signOut: "साइन आउट",

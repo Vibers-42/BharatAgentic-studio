@@ -5,31 +5,34 @@ import Icon from "../Icon.jsx";
 import AnswerCard from "../AnswerCard.jsx";
 import ApprovalCard from "../ApprovalCard.jsx";
 import { secs } from "../format.js";
+import { t, useLang } from "../i18n/index.js";
+import { kindLabel } from "./PipelineNode.jsx";
 
-const STAGE_LABEL = { input: "Input", guardrails: "Guardrails", router: "Router", agent: "Agent", output: "Output" };
+const stageLabel = (st) => kindLabel(st, st);
+const statusWord = (s) => { const k = `builder.status.${s}`; const v = t(k); return v === k ? s : v; };
 
 function describe(ev) {
   switch (ev.type) {
     case "stage": {
-      const name = STAGE_LABEL[ev.stage] || ev.stage;
-      if (ev.stage === "router" && ev.status === "done" && ev.detail?.route) return `${name} chose “${ev.detail.route}”: ${ev.detail.why}`;
+      const name = stageLabel(ev.stage);
+      if (ev.stage === "router" && ev.status === "done" && ev.detail?.route) return t("runlog.chose", { name, route: ev.detail.route, why: ev.detail.why });
       if (ev.stage === "agent" && ev.status === "done" && ev.detail?.retrieval) {
         const r = ev.detail.retrieval;
-        return `${name} done · searched ${r.searched.join(", ")} · ${r.relevant} relevant chunk${r.relevant === 1 ? "" : "s"}`;
+        return t("runlog.searched", { name, list: r.searched.join(", "), n: r.relevant });
       }
-      if (ev.status === "blocked") return `${name} blocked: ${ev.detail?.reason || "question refused"}`;
-      return `${name} ${ev.status}${ev.ms !== undefined && ev.status !== "running" ? ` in ${secs(ev.ms)}` : ""}`;
+      if (ev.status === "blocked") return t("runlog.blocked", { name, reason: ev.detail?.reason || t("runlog.refused") });
+      return `${name} · ${statusWord(ev.status)}${ev.ms !== undefined && ev.status !== "running" ? ` · ${secs(ev.ms)}` : ""}`;
     }
-    case "agent_step": return `step ${ev.step}: ${ev.action === "search" ? `search "${ev.query}" → ${ev.passages ?? 0} passages` : ev.action === "tool" ? `use ${ev.tool}` : "answer"}${ev.thought ? ` (${ev.thought})` : ""}`;
-    case "tool_call": return `${ev.node_id} called ${ev.tool}(${JSON.stringify(ev.args)})`;
-    case "tool_result": return ev.ok ? `${ev.node_id} returned ${ev.output.length > 90 ? `${ev.output.slice(0, 90)}…` : ev.output}` : `${ev.node_id} failed: ${ev.error}`;
-    case "fallback": return `${ev.from} failed (${ev.code}); ${ev.to} answers instead`;
-    case "approval_required": return `${ev.node_id} waits for your approval to run ${ev.tool}(${JSON.stringify(ev.args)})`;
-    case "approval_result": return `Approval ${ev.decision}`;
+    case "agent_step": return `${t("runlog.step", { n: ev.step })}: ${ev.action === "search" ? t("runlog.search", { q: ev.query, n: ev.passages ?? 0 }) : ev.action === "tool" ? t("runlog.use", { tool: ev.tool }) : t("answer.stepAnswer")}${ev.thought ? ` (${ev.thought})` : ""}`;
+    case "tool_call": return t("runlog.called", { node: ev.node_id, call: `${ev.tool}(${JSON.stringify(ev.args)})` });
+    case "tool_result": return ev.ok ? t("runlog.returned", { node: ev.node_id, out: ev.output.length > 90 ? `${ev.output.slice(0, 90)}…` : ev.output }) : t("runlog.failed", { node: ev.node_id, error: ev.error });
+    case "fallback": return t("runlog.fallback", { from: ev.from, code: ev.code, to: ev.to });
+    case "approval_required": return t("runlog.waits", { node: ev.node_id, call: `${ev.tool}(${JSON.stringify(ev.args)})` });
+    case "approval_result": return t(`approval.${ev.decision === "approved" ? "approved" : ev.decision === "timeout" ? "timeout" : "denied"}`);
     case "budget": return ev.message;
-    case "token_reset": return `${ev.model} stopped mid-answer (${ev.code}); partial text discarded`;
+    case "token_reset": return t("runlog.reset", { model: ev.model, code: ev.code });
     case "error": return `${ev.stage}: ${ev.message}`;
-    case "result": return "Answer ready";
+    case "result": return t("runlog.ready");
     default: return ev.type;
   }
 }
@@ -43,20 +46,21 @@ function tone(ev) {
 }
 
 export default function RunConsole({ question, setQuestion, onRun, busy, log, streamed, result, toolCalls, runError, agentInfo, inputRef, approvals = [], onStop }) {
+  useLang(); // re-render when the language changes
   return (
     <div className="run-console">
       <form className="run-form" onSubmit={onRun}>
-        <label htmlFor="run-q" className="field-label">Question</label>
+        <label htmlFor="run-q" className="field-label">{t("analytics.question")}</label>
         <textarea id="run-q" ref={inputRef} value={question} rows={3}
           onChange={(e) => setQuestion(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) onRun(e); }}
-          placeholder="Ask in English, తెలుగు or हिन्दी, then watch the blocks light up…" />
+          placeholder={t("runlog.placeholder")} />
         <div className="run-form-row">
           <span className="muted small">{agentInfo}</span>
           {busy ? (
-            <button type="button" className="btn stop-btn" onClick={onStop}><span className="stop-square" /> Stop</button>
+            <button type="button" className="btn stop-btn" onClick={onStop}><span className="stop-square" /> {t("runlog.stop")}</button>
           ) : (
-            <button className="btn primary" disabled={!question.trim()}><Icon name="play" size={14} /> Run</button>
+            <button className="btn primary" disabled={!question.trim()}><Icon name="play" size={14} /> {t("db.run")}</button>
           )}
         </div>
       </form>
@@ -67,14 +71,14 @@ export default function RunConsole({ question, setQuestion, onRun, busy, log, st
 
       {(busy || result || streamed) && (
         <div className="run-answer">
-          <div className="section-label">Answer</div>
+          <div className="section-label">{t("evals.answer")}</div>
           <AnswerCard streamed={streamed} result={result} busy={busy} toolCalls={toolCalls} />
         </div>
       )}
 
       {log.length > 0 && (
         <details className="event-log" open={busy && !streamed && !result}>
-          <summary className="section-label">Live events <span className="muted">({log.length})</span></summary>
+          <summary className="section-label">{t("runlog.events")} <span className="muted">({log.length})</span></summary>
           <ol>
             {log.map((e, i) => (
               <li key={i} className={`ev ${tone(e.ev)}`}>
@@ -90,7 +94,7 @@ export default function RunConsole({ question, setQuestion, onRun, busy, log, st
       {!busy && !result && !log.length && (
         <div className="empty small-empty">
           <Icon name="sparkle" size={22} />
-          <p>Run a question to see each block light up from the api's live events.</p>
+          <p>{t("runlog.empty")}</p>
           <div className="suggestions">
             {["What is the refund policy?",
               "My lab test cost Rs. 1200 and I cancelled before the sample was collected. How much will I get back?",

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Modal } from "../App.jsx";
 import Icon from "../Icon.jsx";
+import { t, useLang } from "../i18n/index.js";
 
 function linkUrl(link) { return `${window.location.origin}${link.path}`; }
 
@@ -12,7 +13,7 @@ export function embedSnippet(link, origin = window.location.origin) {
   return `<script src="${origin}/embed.js" data-agent="${link.slug}" async></script>`;
 }
 
-function CopyButton({ text, label = "Copy" }) {
+function CopyButton({ text, label = t("sharePanel.copy") }) {
   const [done, setDone] = useState(false);
   const copy = async () => {
     try { await navigator.clipboard.writeText(text); } catch { /* clipboard blocked: the text is still selectable */ }
@@ -21,12 +22,13 @@ function CopyButton({ text, label = "Copy" }) {
   };
   return (
     <button type="button" className="btn sm" onClick={copy} aria-label={`${label}: ${text}`}>
-      <Icon name={done ? "check" : "save"} size={13} /> {done ? "Copied" : label}
+      <Icon name={done ? "check" : "save"} size={13} /> {done ? t("common.copied") : label}
     </button>
   );
 }
 
 function SharePanel({ graphId, canEdit, dirty, onClose }) {
+  useLang(); // re-render when the language changes
   const [link, setLink] = useState(undefined);  // undefined: loading, null: no link yet
   const [rate, setRate] = useState(30);
   const [busy, setBusy] = useState(false);
@@ -43,7 +45,7 @@ function SharePanel({ graphId, canEdit, dirty, onClose }) {
     finally { setBusy(false); }
   };
   const revoke = async () => {
-    if (!window.confirm("Turn this link off? Everyone using it, and every website embedding it, stops working at once.")) return;
+    if (!window.confirm(t("sharePanel.offAsk"))) return;
     setBusy(true); setError("");
     try { await api(`/share/${link.id}`, { method: "DELETE" }); setLink(null); }
     catch (e) { setError(e.message); }
@@ -51,53 +53,52 @@ function SharePanel({ graphId, canEdit, dirty, onClose }) {
   };
 
   return (
-    <Modal title="Share this agent" onClose={onClose}>
+    <Modal title={t("sharePanel.title")} onClose={onClose}>
       <div className="share-panel">
-        {link === undefined && <p className="muted"><span className="spinner" /> Loading…</p>}
+        {link === undefined && <p className="muted"><span className="spinner" /> {t("sharePanel.loading")}</p>}
 
         {link === null && (
           <>
-            <p>Anyone with the link can ask this agent questions, without an account. They see answers and citations,
-              never the agent's settings or other documents. Actions that change data are always refused on a shared link.</p>
+            <p>{t("sharePanel.intro")}</p>
             {canEdit ? (
               <div className="row-wrap">
                 <label className="field share-rate">
-                  <span className="field-label">Questions per minute on this link</span>
+                  <span className="field-label">{t("sharePanel.rate")}</span>
                   <select value={rate} onChange={(e) => setRate(e.target.value)} disabled={busy}>
                     {[10, 30, 60, 120].map((n) => <option key={n} value={n}>{n}</option>)}
                   </select>
                 </label>
                 <button className="btn primary" onClick={create} disabled={busy}>
-                  {busy ? <span className="spinner" /> : <Icon name="link" size={14} />} Create share link
+                  {busy ? <span className="spinner" /> : <Icon name="link" size={14} />} {t("sharePanel.create")}
                 </button>
               </div>
-            ) : <p className="note">Only the agent's creator and the project managers can create a share link.</p>}
+            ) : <p className="note">{t("sharePanel.onlyCreator")}</p>}
           </>
         )}
 
         {link && (
           <>
-            {dirty && <p className="note warn"><Icon name="alert" size={13} /> Visitors get the saved agent. Save your changes to share them.</p>}
+            {dirty && <p className="note warn"><Icon name="alert" size={13} /> {t("sharePanel.dirty")}</p>}
             <div className="field">
-              <span className="field-label"><Icon name="link" size={13} /> Share link</span>
+              <span className="field-label"><Icon name="link" size={13} /> {t("sharePanel.link")}</span>
               <div className="share-copy">
-                <input readOnly value={linkUrl(link)} onFocus={(e) => e.target.select()} aria-label="Share link" />
+                <input readOnly value={linkUrl(link)} onFocus={(e) => e.target.select()} aria-label={t("sharePanel.link")} />
                 <CopyButton text={linkUrl(link)} />
-                <a className="btn sm ghost" href={linkUrl(link)} target="_blank" rel="noreferrer">Open</a>
+                <a className="btn sm ghost" href={linkUrl(link)} target="_blank" rel="noreferrer">{t("sharePanel.open")}</a>
               </div>
             </div>
             <div className="field">
-              <span className="field-label"><Icon name="output" size={13} /> Embed on a website</span>
-              <span className="field-hint">Paste this before &lt;/body&gt;. It adds a chat button in the corner of the page.</span>
+              <span className="field-label"><Icon name="output" size={13} /> {t("sharePanel.embed")}</span>
+              <span className="field-hint">{t("sharePanel.embedHint")}</span>
               <div className="share-copy">
-                <textarea readOnly rows={2} value={embedSnippet(link)} onFocus={(e) => e.target.select()} aria-label="Embed code" />
+                <textarea readOnly rows={2} value={embedSnippet(link)} onFocus={(e) => e.target.select()} aria-label={t("sharePanel.embedCode")} />
                 <CopyButton text={embedSnippet(link)} />
               </div>
             </div>
-            <p className="muted small">Limit: {link.rate_per_min} questions a minute on this link; more get "please wait".</p>
+            <p className="muted small">{t("sharePanel.limit", { n: link.rate_per_min })}</p>
             {canEdit && (
               <div className="row-end">
-                <button className="btn danger" onClick={revoke} disabled={busy}><Icon name="trash" size={14} /> Turn off link</button>
+                <button className="btn danger" onClick={revoke} disabled={busy}><Icon name="trash" size={14} /> {t("sharePanel.off")}</button>
               </div>
             )}
           </>
@@ -110,12 +111,13 @@ function SharePanel({ graphId, canEdit, dirty, onClose }) {
 
 // The toolbar button. It owns its own state, so the builder needs only one line for it.
 export default function ShareButton({ graphId, canEdit, dirty }) {
+  useLang(); // re-render when the language changes
   const [open, setOpen] = useState(false);
   return (
     <>
       <button className="btn ghost" onClick={() => setOpen(true)} disabled={!graphId}
-        title={graphId ? "Share a public link or embed this agent on a website" : "Save the agent first, then share it"}>
-        <Icon name="link" size={15} /> <span className="hide-sm">Share</span>
+        title={graphId ? t("sharePanel.btnHint") : t("sharePanel.saveFirst")}>
+        <Icon name="link" size={15} /> <span className="hide-sm">{t("sharePanel.btn")}</span>
       </button>
       {open && <SharePanel graphId={graphId} canEdit={canEdit} dirty={dirty} onClose={() => setOpen(false)} />}
     </>
