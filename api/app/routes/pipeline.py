@@ -21,7 +21,7 @@ from fastapi.responses import StreamingResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
-from .. import budgets, knowledge, usage
+from .. import budgets, knowledge, usage, versions
 from ..access import project_access, require_conversation, require_graph, require_project
 from ..auth import User, current_user
 from ..config import settings
@@ -234,11 +234,17 @@ def run(req: RunRequest, stream: bool = True, user: User = Depends(current_user)
         req.project_id = conversation["project_id"]
 
     saved = None
+    version_id = None  # Task 2: the published version this run uses (None: the draft)
     if req.graph_id is not None:
         saved, access = require_graph(user, req.graph_id, "edit" if req.graph is not None else "view")
         if req.project_id not in (None, saved["project_id"]):
             raise HTTPException(400, "This agent belongs to another project.")
-        graph = req.graph if req.graph is not None else Graph.model_validate(saved["graph"])
+        if req.graph is not None:
+            graph = req.graph  # the builder runs the canvas as drawn (the draft)
+        else:  # Task 2: chat runs the conversation's version, else the published one, else the draft
+            pinned = versions.conversation_version(conversation["id"]) if conversation else None
+            graph_json, version_id = versions.graph_for_run(req.graph_id, pinned)
+            graph = Graph.model_validate(graph_json)
         project_id = saved["project_id"]
     elif req.project_id is not None:
         access = require_project(user, req.project_id, "contribute" if req.graph is not None else "view")
@@ -278,6 +284,8 @@ def run(req: RunRequest, stream: bool = True, user: User = Depends(current_user)
             if "messages_conversation_id_request_id_role_key" in str(exc):
                 raise HTTPException(409, "This question was already sent (same request id).") from None
             raise
+    if conversation and version_id is not None:
+        versions.pin(conversation["id"], version_id)  # Task 2: the chat keeps this version from now on
     owner = {"org_id": access.org_id, "project_id": project_id, "graph_id": req.graph_id,
              "conversation_id": conversation["id"] if conversation else None}
     events = run_pipeline(graph, req.question, req.language, req.model, user.id, knowledge.scope_of(project_id),

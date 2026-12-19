@@ -12,6 +12,7 @@ from psycopg_pool import PoolTimeout
 from .db import close_db, init_db
 from .auth import current_user
 from .routes import auth, conversations, databases, graphs, health, models, orgs, pipeline, projects, sources, tools, usage
+from .routes import versions as versions_routes  # Task 2
 
 
 @asynccontextmanager
@@ -50,6 +51,7 @@ app.include_router(projects.router)
 app.include_router(sources.router)
 app.include_router(databases.router)
 app.include_router(graphs.router)
+app.include_router(versions_routes.router)  # Task 2: version history and rollback
 app.include_router(pipeline.router)
 app.include_router(conversations.router)
 app.include_router(usage.router)
