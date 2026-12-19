@@ -27,12 +27,14 @@ export function ResultTable({ columns = [], rows = [], truncated, changed }) {
   );
 }
 
-function PostgresForm({ busy, onSubmit, onCancel }) {
-  const [f, setF] = useState(EMPTY_PG);
+// One form for PostgreSQL and MySQL: they need the same details (MySQL's default port is 3306).
+function ServerForm({ engine, busy, onSubmit, onCancel }) {
+  const port = engine === "mysql" ? 3306 : 5432;
+  const [f, setF] = useState({ ...EMPTY_PG, port: String(port) });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
-    <form className="card stack" onSubmit={(e) => { e.preventDefault(); onSubmit({ ...f, port: Number(f.port) || 5432 }); }}>
-      <strong>{t("db.connectPg")}</strong>
+    <form className="card stack" onSubmit={(e) => { e.preventDefault(); onSubmit({ ...f, port: Number(f.port) || port }); }}>
+      <strong>{engine === "mysql" ? t("db.connectMy") : t("db.connectPg")}</strong>
       <div className="form-grid">
         <label className="field"><span className="field-label">{t("projects.name")}</span><input value={f.name} onChange={set("name")} placeholder={t("db.namePlaceholder")} required /></label>
         <label className="field"><span className="field-label">{t("db.host")}</span><input value={f.host} onChange={set("host")} required /></label>
@@ -138,7 +140,7 @@ export default function Databases({ project }) {
   const [dbs, setDbs] = useState(null);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState(null);
-  const [pgOpen, setPgOpen] = useState(false);
+  const [pgOpen, setPgOpen] = useState(""); // "", "postgres" or "mysql"
   const [ask, dialog] = useConfirm();
   const load = useCallback(() => api(`/projects/${project.id}/databases`).then(setDbs).catch((err) => setMsg({ tone: "err", text: err.message })), [project.id]);
   useEffect(() => { load(); }, [load]);
@@ -168,12 +170,13 @@ export default function Databases({ project }) {
               <Icon name="sparkle" size={13} /> {t("db.addDemo")}</button>
             <label className={`btn sm${busy ? " disabled" : ""}`}><Icon name="upload" size={13} /> {t("db.uploadSqlite")}
               <input type="file" accept=".sqlite,.sqlite3,.db" className="sr-only" disabled={!!busy} onChange={(e) => { uploadSqlite(e.target.files?.[0]); e.target.value = ""; }} /></label>
-            <button className="btn sm" disabled={!!busy} onClick={() => setPgOpen(!pgOpen)}><Icon name="plus" size={13} /> PostgreSQL</button>
+            <button className="btn sm" disabled={!!busy} onClick={() => setPgOpen(pgOpen === "postgres" ? "" : "postgres")}><Icon name="plus" size={13} /> PostgreSQL</button>
+            <button className="btn sm" disabled={!!busy} onClick={() => setPgOpen(pgOpen === "mysql" ? "" : "mysql")}><Icon name="plus" size={13} /> MySQL</button>
           </div>
         )}
       </header>
-      {pgOpen && <PostgresForm busy={!!busy} onCancel={() => setPgOpen(false)}
-        onSubmit={async (body) => { if (await run(t("db.connecting", { name: body.name }), () => api(`/projects/${project.id}/databases/postgres`, { method: "POST", body }), (r) => t("db.connected", { name: r.name, n: r.tables.length }))) setPgOpen(false); }} />}
+      {pgOpen && <ServerForm key={pgOpen} engine={pgOpen} busy={!!busy} onCancel={() => setPgOpen("")}
+        onSubmit={async (body) => { if (await run(t("db.connecting", { name: body.name }), () => api(`/projects/${project.id}/databases/${pgOpen}`, { method: "POST", body }), (r) => t("db.connected", { name: r.name, n: r.tables.length }))) setPgOpen(""); }} />}
       {busy && <div className="progress indeterminate" role="status"><span /><em>{busy}…</em></div>}
       {msg && <p className={`inline-msg ${msg.tone}`} role={msg.tone === "err" ? "alert" : "status"}><Icon name={msg.tone === "err" ? "alert" : "check"} size={14} /> {msg.text}</p>}
       <div className="card">

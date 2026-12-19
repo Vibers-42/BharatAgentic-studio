@@ -130,7 +130,7 @@ export default {
   },
   db: {
     changed: "{n} पंक्तियाँ बदलीं।", noRows: "कोई पंक्ति नहीं", truncated: "और पंक्तियाँ हैं; सिर्फ़ पहली दिखाई गई हैं।",
-    connectPg: "PostgreSQL जोड़ें", namePlaceholder: "ऑर्डर डेटाबेस", host: "होस्ट", port: "पोर्ट", database: "डेटाबेस",
+    connectMy: "MySQL जोड़ें", connectPg: "PostgreSQL जोड़ें", namePlaceholder: "ऑर्डर डेटाबेस", host: "होस्ट", port: "पोर्ट", database: "डेटाबेस",
     password: "पासवर्ड", ssl: "SSL",
     pgHint: "सेव करने से पहले कनेक्शन जाँचा जाता है। पासवर्ड एन्क्रिप्ट करके रखा जाता है और फिर कभी नहीं दिखता। जहाँ हो सके, सिर्फ़-पढ़ने वाले अधिकार वाला डेटाबेस उपयोगकर्ता लें। इस कंप्यूटर का डेटाबेस host.docker.internal से मिलता है।",
     testSave: "जाँचें और सेव करें", saved: "{name} सेव हुआ।", savingTables: "{name} की टेबल सेव हो रही हैं", nTables: "{n} टेबल",

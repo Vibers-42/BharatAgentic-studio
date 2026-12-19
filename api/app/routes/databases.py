@@ -1,4 +1,4 @@
-"""Project databases: connect a PostgreSQL database or a SQLite file (or the demo clinic database), see its tables,
+"""Project databases: connect a PostgreSQL or MySQL database or a SQLite file (or the demo clinic database), see its tables,
 try a read-only query, change its permissions, delete it. Viewers see the list; contributors can try queries;
 only workspace owners and admins can add, change or delete a connection, because a connection gives every agent
 in the project access to that data."""
@@ -32,6 +32,10 @@ class PostgresRequest(BaseModel):
     user: Annotated[str, Field(max_length=300)]
     password: Annotated[str, Field(max_length=200)] = ""
     sslmode: Annotated[str, Field(max_length=20)] = "prefer"
+
+
+class MySQLRequest(PostgresRequest):
+    port: int = 3306
 
 
 class UpdateRequest(BaseModel):
@@ -102,6 +106,21 @@ def add_postgres(project_id: int, req: PostgresRequest, user: User = Depends(cur
         raise HTTPException(400, str(exc))
     summary = f"PostgreSQL · {secret['user']}@{secret['host']}:{secret['port']}/{secret['dbname']}"
     return _save(project_id, user, req.name, "postgres", secret, summary, schema)
+
+
+@router.post("/projects/{project_id}/databases/mysql", status_code=201)
+def add_mysql(project_id: int, req: MySQLRequest, user: User = Depends(current_user)):
+    require_project(user, project_id, "manage")
+    if req.sslmode not in ("disable", "prefer", "require", "verify-full"):
+        raise HTTPException(400, "Unknown SSL mode.")
+    secret = {"host": req.host.strip(), "port": req.port, "dbname": req.dbname.strip(), "user": req.user.strip(),
+              "password": req.password, "sslmode": req.sslmode}
+    try:
+        schema = databases.read_schema("mysql", secret)  # test before saving: a connection that fails is not kept
+    except databases.DatabaseError as exc:
+        raise HTTPException(400, str(exc))
+    summary = f"MySQL · {secret['user']}@{secret['host']}:{secret['port']}/{secret['dbname']}"
+    return _save(project_id, user, req.name, "mysql", secret, summary, schema)
 
 
 def _store_sqlite(project_id: int, data: bytes) -> Path:

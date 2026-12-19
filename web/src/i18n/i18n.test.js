@@ -53,7 +53,7 @@ const MAIN = ["App.jsx", "Landing.jsx", "AuthPages.jsx", "Overview.jsx", "Chat.j
   "canvas/PipelineNode.jsx", "canvas/RunConsole.jsx", "canvas/SharePanel.jsx", "canvas/Versions.jsx"];
 const here = dirname(fileURLToPath(import.meta.url));
 // Product and language names that stay the same in every language.
-const ALLOWED = /^(BharatAgent Studio|BharatAgent|Studio|English|తెలుగు|हिन्दी|తెలుగు · Telugu|हिन्दी · Hindi|PDF|SQL|GitHub|PostgreSQL|null)$/;
+const ALLOWED = /^(BharatAgent Studio|BharatAgent|Studio|English|తెలుగు|हिन्दी|తెలుగు · Telugu|हिन्दी · Hindi|PDF|SQL|GitHub|PostgreSQL|MySQL|null)$/;
 
 describe("no hard-coded English on the main screens", () => {
   for (const file of MAIN) {

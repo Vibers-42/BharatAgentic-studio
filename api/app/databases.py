@@ -6,10 +6,11 @@ Safety, in layers:
    comments, no admin keywords and no system catalogs.
 3. Every table the query touches must be in the connection's allowed tables. SQLite checks this with an
    authorizer (the engine itself reports each table read or written); PostgreSQL with EXPLAIN, which lists
-   every relation the plan scans, before anything runs.
-4. Reads run read-only (SQLite opened with mode=ro, PostgreSQL in a READ ONLY transaction), with a time limit
-   and a row limit. Writes additionally wait for a person's approval in the agent stage.
-5. A PostgreSQL host that is one of this stack's own services (its database included) is refused."""
+   every relation the plan scans, before anything runs; MySQL with EXPLAIN and the statement MySQL rewrites from it
+   (every table named with its database), which also refuses other databases on the same server.
+4. Reads run read-only (SQLite opened with mode=ro, PostgreSQL and MySQL in a READ ONLY transaction), with a time
+   limit and a row limit. Writes additionally wait for a person's approval in the agent stage.
+5. A PostgreSQL or MySQL host that is one of this stack's own services (its database included) is refused."""
 
 import base64
 import ipaddress
@@ -362,7 +363,146 @@ def _pg_run(rec: Connection, sql: str, kind: str, known: set[str]) -> tuple[list
             raise DatabaseError(f"The database said: {str(exc).strip().splitlines()[0]}")
 
 
+# ---------------------------------------------------------------- MySQL
+
+# Functions and words that only MySQL has: waiting, reading server files, writing files, server internals.
+MYSQL_FORBIDDEN = re.compile(
+    r"\b(sleep|benchmark|load_file|get_lock|release_lock|is_free_lock|sys_exec|sys_eval)\s*\(|"
+    r"\b(outfile|dumpfile|infile|performance_schema|handler|lock\s+tables?|unlock\s+tables?)\b|"
+    r"\b(mysql|sys)\s*`?\s*\.", re.I)
+
+
+def _my_connect(secret: dict, timeout: float = TIMEOUT_S + 5):
+    import ssl as ssl_lib
+    import pymysql
+    check_host(secret.get("host", ""))
+    mode = secret.get("sslmode") or "prefer"
+    args = dict(host=secret["host"], port=int(secret.get("port") or 3306), user=secret["user"],
+                password=secret.get("password", ""), database=secret["dbname"], connect_timeout=5,
+                read_timeout=timeout, write_timeout=timeout, charset="utf8mb4", autocommit=False,
+                local_infile=False, program_name="bharatagent-studio")
+
+    def attempt(use_ssl: bool):
+        if use_ssl:
+            ctx = ssl_lib.create_default_context()
+            if mode != "verify-full":
+                ctx.check_hostname, ctx.verify_mode = False, ssl_lib.CERT_NONE
+            return pymysql.connect(ssl=ctx, **args)
+        return pymysql.connect(ssl_disabled=True, **args)
+    try:
+        if mode == "disable":
+            return attempt(False)
+        try:
+            return attempt(True)
+        except pymysql.err.OperationalError as exc:
+            if mode != "prefer" or "ssl" not in str(exc).lower():
+                raise
+            return attempt(False)  # "prefer": the server does not offer encryption
+    except pymysql.err.MySQLError as exc:
+        raise DatabaseError(f"Could not connect: {exc.args[-1] if exc.args else exc}")
+
+
+def _my_quote(name: str) -> str:
+    return "`" + name.replace("`", "``") + "`"
+
+
+def _my_schema(secret: dict) -> dict:
+    conn = _my_connect(secret)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("START TRANSACTION READ ONLY")
+            cur.execute("""SELECT table_name, column_name, data_type FROM information_schema.columns
+                           WHERE table_schema = DATABASE() ORDER BY table_name, ordinal_position""")
+            rows = cur.fetchall()
+            tables: dict[str, list] = {}
+            for table, col, dtype in rows:
+                if table not in tables and len(tables) >= MAX_SCHEMA_TABLES:
+                    continue
+                c = {"name": col, "type": str(dtype).upper()}
+                if str(dtype).lower() in ("char", "varchar", "text", "tinytext", "mediumtext", "enum"):
+                    try:
+                        cur.execute(f"SELECT DISTINCT x.v FROM (SELECT {_my_quote(col)} AS v FROM {_my_quote(table)} "
+                                    f"LIMIT %s) x WHERE x.v IS NOT NULL LIMIT %s", (SAMPLE_ROWS, MAX_SAMPLE_VALUES + 1))
+                        _add_values(c, [r[0] for r in cur.fetchall()])
+                    except Exception:
+                        pass
+                tables.setdefault(table, []).append(c)
+        conn.rollback()
+    except Exception as exc:
+        import pymysql
+        if isinstance(exc, pymysql.err.MySQLError):
+            raise DatabaseError(f"The database said: {exc.args[-1] if exc.args else exc}")
+        raise
+    finally:
+        conn.close()
+    return {"tables": [{"name": n, "columns": c} for n, c in tables.items()]}
+
+
+# After EXPLAIN, MySQL's note 1003 holds the statement rewritten with every real table written as `db`.`table`
+# (columns are `db`.`alias`.`col`; WITH and derived-table names have no database part). Works for SELECT, INSERT,
+# UPDATE and DELETE on MySQL 5.7 and 8.x, unlike the JSON plan, which shows aliases and no tables for some UPDATEs.
+QUALIFIED = re.compile(r"(?<![`.])`((?:[^`]|``)+)`\.`((?:[^`]|``)+)`(?!\.)")
+
+
+def _my_tables(rewritten: str, databases: set[str]) -> set[tuple[str, str]]:
+    """(database, table) for every table (or view, or stored function) the rewritten statement uses. A derived
+    table's column (`alias`.`col`) has the same shape, so only pairs whose first part is a database on the server
+    count; a real table always qualifies, so nothing can hide behind this filter."""
+    found = {(a.replace("``", "`"), b.replace("``", "`")) for a, b in QUALIFIED.findall(rewritten)}
+    return {(a, b) for a, b in found if a.lower() in databases}
+
+
+def _my_run(rec: Connection, sql: str, kind: str, known: set[str]) -> tuple[list[str], list[tuple], bool, int | None]:
+    import pymysql
+    bad = MYSQL_FORBIDDEN.search(sql)
+    if bad:
+        raise DatabaseError(f"'{bad.group(0).strip()}' is not allowed. Queries can only read and change table rows.")
+    allowed = _allowed(rec, known)
+    conn = _my_connect(rec.secret)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT DATABASE()")
+            current = cur.fetchone()[0]
+            cur.execute("SELECT lower(schema_name) FROM information_schema.schemata")
+            dbs = {r[0] for r in cur.fetchall()}
+            cur.execute(f"SET SESSION max_execution_time = {int(TIMEOUT_S * 1000)}")
+            cur.execute("START TRANSACTION READ ONLY" if kind == "read" else "START TRANSACTION")
+            cur.execute(f"EXPLAIN {sql}")
+            cur.fetchall()
+            cur.execute("SHOW WARNINGS")
+            rewritten = next((r[2] for r in cur.fetchall() if r[1] == 1003), None)
+            if rewritten is None:
+                raise DatabaseError("Could not check which tables this query uses, so it was not run.")
+            used = _my_tables(rewritten, dbs)
+            other = sorted({db for db, _ in used if db.lower() != current.lower()})
+            if other:
+                raise DatabaseError(f"Not allowed: another database ('{other[0]}'). Only this connection's database "
+                                    "can be used.")
+            outside = sorted({t.lower() for _, t in used} - allowed)
+            if outside:
+                raise DatabaseError(f"Not allowed: the table '{outside[0]}'. Allowed tables: "
+                                    f"{', '.join(sorted(allowed)) or 'none'}.")
+            changed = cur.execute(sql)
+            if kind == "write":
+                conn.commit()
+                return [], [], False, changed
+            cols = [d[0] for d in (cur.description or [])]
+            rows = cur.fetchmany(rec.row_limit + 1)
+            conn.rollback()
+            return cols, [tuple(r) for r in rows[:rec.row_limit]], len(rows) > rec.row_limit, None
+    except pymysql.err.MySQLError as exc:
+        code = exc.args[0] if exc.args else None
+        if code in (3024, 1317):  # the time limit (max_execution_time) stopped it
+            raise DatabaseError(f"The query took longer than {TIMEOUT_S:.0f} seconds and was stopped.")
+        raise DatabaseError(f"The database said: {exc.args[-1] if exc.args else exc}")
+    finally:
+        conn.close()
+
+
 # ---------------------------------------------------------------- public API
+
+ENGINE_NAMES = {"sqlite": "SQLite", "postgres": "PostgreSQL", "mysql": "MySQL"}
+
 
 def read_schema(engine: str, secret: dict) -> dict:
     if engine == "sqlite":
@@ -370,6 +510,8 @@ def read_schema(engine: str, secret: dict) -> dict:
             return _sqlite_schema(secret["path"])
         except sqlite3.DatabaseError as exc:
             raise DatabaseError(f"This is not a readable SQLite database: {exc}")
+    if engine == "mysql":
+        return _my_schema(secret)
     return _pg_schema(secret)
 
 
@@ -405,7 +547,7 @@ def run_query(rec: Connection, sql: str, write: bool = False) -> dict:
     kind, stmt = check_sql(sql, allow_write=write and rec.allow_write)
     known = table_names(cached_schema(rec.id))
     start = time.perf_counter()
-    runner = _sqlite_run if rec.engine == "sqlite" else _pg_run
+    runner = {"sqlite": _sqlite_run, "mysql": _my_run}.get(rec.engine, _pg_run)
     cols, rows, truncated, changed = runner(rec, stmt, kind, known)
     return {"kind": kind, "sql": stmt, "columns": cols, "rows": [[_plain(v) for v in r] for r in rows],
             "truncated": truncated, "changed": changed, "ms": round((time.perf_counter() - start) * 1000)}

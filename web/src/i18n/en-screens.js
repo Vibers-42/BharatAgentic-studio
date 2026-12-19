@@ -129,7 +129,7 @@ export default {
   },
   db: {
     changed: "{n} row(s) changed.", noRows: "No rows", truncated: "More rows exist; only the first ones are shown.",
-    connectPg: "Connect PostgreSQL", namePlaceholder: "Orders database", host: "Host", port: "Port", database: "Database",
+    connectMy: "Connect MySQL", connectPg: "Connect PostgreSQL", namePlaceholder: "Orders database", host: "Host", port: "Port", database: "Database",
     password: "Password", ssl: "SSL",
     pgHint: "The connection is tested before it is saved. The password is stored encrypted and never shown again. Use a database user with read-only rights where you can. A database on this computer is reached as host.docker.internal.",
     testSave: "Test and save", saved: "Saved {name}.", savingTables: "Saving tables for {name}", nTables: "{n} tables",

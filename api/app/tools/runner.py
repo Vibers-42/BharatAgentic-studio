@@ -40,7 +40,7 @@ def _sql_tools(node: Node) -> list[dict]:
     except (databases.DatabaseError, TypeError, ValueError) as exc:
         return [{"node_id": node.id, "tool": None, "error": str(exc)}]
     node.config.setdefault("name", rec.name)
-    engine = "SQLite" if rec.engine == "sqlite" else "PostgreSQL"
+    engine = databases.ENGINE_NAMES.get(rec.engine, rec.engine)
     schema = databases.schema_text(databases.cached_schema(rec.id), rec.allowed_tables)
     out = [{"node_id": node.id, "tool": "sql_query", "read_only": True, "args": {"sql": "string"},
             "description": f"Run ONE read-only {engine} SELECT on the database '{rec.name}'. Tables: {schema}. "
