@@ -119,6 +119,14 @@ function Shell({ session, screen, reload, themeButton, onSignedOut }) {
   }, [org?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { loadProjects(); }, [loadProjects]);
+  // Workspaces change outside this tab (an owner confirms an invitation, adds you to a project): re-check when
+  // the tab is focused again, and every 15 s while a membership is still waiting for confirmation.
+  useEffect(() => {
+    const refresh = () => { reload(); loadProjects(); };
+    window.addEventListener("focus", refresh);
+    const timer = pending.length ? setInterval(reload, 15000) : null;
+    return () => { window.removeEventListener("focus", refresh); if (timer) clearInterval(timer); };
+  }, [pending.length, reload, loadProjects]);
   useEffect(() => { if (org) remember("org", org.id); }, [org]);
   useEffect(() => { if (projectId) remember("project", projectId); }, [projectId]);
 
