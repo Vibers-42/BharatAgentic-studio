@@ -127,6 +127,14 @@ export default {
     tokByPerson: "Tokens by person", yourTokens: "Your tokens", latest: "Latest answers", user: "User", model: "Model",
     tokInOut: "Tokens in / out", cost: "Cost", time: "Time", from: "from {m}", est: "est.", noPrice: "no price",
   },
+  mcpServers: {
+    title: "MCP servers", intro: "Tool servers outside this app that your agents may call. Every call waits for a person to approve it.",
+    add: "Add MCP server", namePlaceholder: "Company wiki", url: "Server address (streamable HTTP)", token: "Access token (optional)",
+    hint: "The server is checked before it is saved: it must be on the public internet and list its tools. The token is stored encrypted and never shown again. Use the MCP tool block in an agent to call it.",
+    checking: "Checking {name}", added: "{name} works: {n} tools.", none: "No MCP servers added yet.", toolCount: "{n} tools",
+    checked: "checked {when}", check: "Check again", removeAsk: "Remove the MCP server {name}? Agents that use it stop calling it.",
+    removing: "Removing", removed: "{name} removed.",
+  },
   db: {
     changed: "{n} row(s) changed.", noRows: "No rows", truncated: "More rows exist; only the first ones are shown.",
     connectMy: "Connect MySQL", connectPg: "Connect PostgreSQL", namePlaceholder: "Orders database", host: "Host", port: "Port", database: "Database",
@@ -239,6 +247,7 @@ export default {
     btnHint: "Publish this agent and see its version history", saveAgentFirst: "Save the agent first",
   },
   config: {
+    everyCallAsks: "every call needs approval",
     mcpDown: "MCP runner unavailable", writesAsk: "changes data · asks you first", writesOff: "changes data · off",
     select: "Select a block to configure it.", drag: "Drag a source or tool from the palette, then draw a line from its handle to the Agent.",
     about: {

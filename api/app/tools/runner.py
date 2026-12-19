@@ -33,7 +33,8 @@ def label(node: Node, tool: str) -> str:
         return f"{node.config.get('name') or 'database'}.{tool}"
     if node.type in ("tool_datetime", "tool_web"):
         return tool
-    return f"{node.config.get('server')}.{tool}"
+    server = node.config.get("server") or ""
+    return f"{node.config.get('name') or server}.{tool}"
 
 
 def _sql_tools(node: Node) -> list[dict]:
@@ -56,7 +57,12 @@ def _sql_tools(node: Node) -> list[dict]:
     return out
 
 
-def describe(nodes: list[Node]) -> list[dict]:
+def _mcp_kw(server: str, project_id: int | None) -> dict:
+    """A server added to a project is only usable by agents running in that project."""
+    return {"project_id": project_id} if mcp_client.is_project_server(server) else {}
+
+
+def describe(nodes: list[Node], project_id: int | None = None) -> list[dict]:
     """What each connected tool can do, for the planner prompt. MCP servers are asked for their tool list;
     an unreachable server is reported instead of failing the question."""
     out = []
@@ -72,12 +78,13 @@ def describe(nodes: list[Node]) -> list[dict]:
         elif node.type == "tool_mcp":
             server = node.config.get("server", "")
             try:
-                tools = mcp_client.list_tools(server)
+                tools = mcp_client.list_tools(server, **_mcp_kw(server, project_id))
             except mcp_client.MCPError as exc:
                 out.append({"node_id": node.id, "tool": None, "error": str(exc)})
                 continue
             for t in tools:
-                if t["read_only"] or node.config.get("allow_write") is True:
+                # An outside server's tools are all offered; each call then waits for approval (read_only False).
+                if t["read_only"] or node.config.get("allow_write") is True or t.get("external"):
                     if t["name"] == "ping":
                         continue
                     out.append({"node_id": node.id, "tool": t["name"], "server": server, "read_only": t["read_only"],
@@ -85,7 +92,7 @@ def describe(nodes: list[Node]) -> list[dict]:
     return out
 
 
-def run(call: ToolCall, connected: dict[str, Node]) -> dict:
+def run(call: ToolCall, connected: dict[str, Node], project_id: int | None = None) -> dict:
     """Execute one call. Returns {"node_id", "tool", "args", "ok", "output"|"error", "ms"}."""
     start = time.perf_counter()
     result = {"node_id": call.node_id, "tool": call.tool, "args": call.args}
@@ -100,13 +107,13 @@ def run(call: ToolCall, connected: dict[str, Node]) -> dict:
             result["output"] = f"{out['expression']} = {out['result']}"
         elif node.type == "tool_mcp":
             server = node.config.get("server", "")
-            listed = {t["name"]: t for t in mcp_client.list_tools(server)}
+            listed = {t["name"]: t for t in mcp_client.list_tools(server, **_mcp_kw(server, project_id))}
             tool = listed.get(call.tool)
             if tool is None:
                 raise PermissionError(f"Server '{server}' has no tool '{call.tool}'.")
-            if not tool["read_only"] and node.config.get("allow_write") is not True:
+            if not tool["read_only"] and node.config.get("allow_write") is not True and not tool.get("external"):
                 raise PermissionError(f"Tool '{call.tool}' is not read-only; this node only allows read-only tools.")
-            result["output"] = mcp_client.call_tool(server, call.tool, call.args)
+            result["output"] = mcp_client.call_tool(server, call.tool, call.args, **_mcp_kw(server, project_id))
         elif node.type == "tool_sql":
             if call.tool not in ("sql_query", "sql_execute"):
                 raise PermissionError(f"Node '{node.id}' is a database; it has no tool '{call.tool}'.")
