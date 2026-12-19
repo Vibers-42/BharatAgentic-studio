@@ -48,6 +48,8 @@ def create_conversation(req: NewConversation, user: User = Depends(current_user)
     require_project(user, req.project_id)
     if req.graph_id is not None:
         g, _ = require_graph(user, req.graph_id)
+        if g.get("archived_at") is not None:
+            raise HTTPException(409, "This agent is archived. Restore it to use it again.")
         if g["project_id"] != req.project_id:
             raise HTTPException(400, "This agent belongs to another project.")
     with get_conn() as conn:

@@ -86,7 +86,7 @@ function BuilderInner({ project }) {
   }, [toast]);
 
   const refreshSaved = useCallback(() => {
-    api(`/graphs?project_id=${project.id}`).then(setSaved).catch(() => {});
+    api(`/graphs?project_id=${project.id}&archived=true`).then(setSaved).catch(() => {});
   }, [project.id]);
   const refreshSources = useCallback(() => api(`/projects/${project.id}/sources`).then(setSources).catch(() => setSources([])),
     [project.id]);
@@ -203,6 +203,24 @@ function BuilderInner({ project }) {
         say(t("builder.notSavedFix"), "err");
       } else say(t("builder.notSaved", { error: err.message }), "err");
     }
+  }
+
+  async function duplicate() {
+    try {
+      const r = await api(`/graphs/${graphId}/duplicate`, { method: "POST" });
+      refreshSaved();
+      await load(r.id);
+      say(t("builder.duplicated", { name: r.name }));
+    } catch (err) { say(err.message, "err"); }
+  }
+
+  async function archive(on) {
+    try {
+      await api(`/graphs/${graphId}/archive`, { method: "POST", body: { archived: on } });
+      setMeta((m) => ({ ...m, archived: on }));
+      refreshSaved();
+      say(on ? t("builder.archived", { name }) : t("builder.restored", { name }));
+    } catch (err) { say(err.message, "err"); }
   }
 
   function resetRun() {
@@ -349,7 +367,7 @@ function BuilderInner({ project }) {
         <div className="builder-actions">
           <select className="select-sm" value="" onChange={(e) => load(e.target.value)} aria-label={t("builder.openSaved")}>
             <option value="">{t("builder.openAgent")}</option>
-            {saved.map((s) => <option key={s.id} value={s.id}>#{s.id} · {s.name} ({s.created_by_name})</option>)}
+            {saved.map((s) => <option key={s.id} value={s.id}>#{s.id} · {s.name} ({s.created_by_name}){s.archived ? ` · ${t("builder.archivedTag")}` : ""}</option>)}
           </select>
           <button className="btn magic" onClick={() => { setDesignSeed(""); setDesigning(true); }} disabled={!project.can_contribute}
             title={project.can_contribute ? t("builder.genHint") : t("builder.onlyContrib")}>
@@ -362,6 +380,11 @@ function BuilderInner({ project }) {
           <VersionsButton graphId={graphId} canEdit={canEdit} dirty={dirty}
             onRestored={async (n) => { await load(graphId); say(t("builder.rolledBack", { n })); }} />{/* Task 2 */}
           <ShareButton graphId={graphId} canEdit={canEdit} dirty={dirty} />{/* Task 1 */}
+          {graphId && project.can_contribute && (
+            <button className="btn ghost" onClick={duplicate} title={t("builder.duplicateHint")}><Icon name="newfile" size={15} /> <span className="hide-sm">{t("builder.duplicate")}</span></button>)}
+          {graphId && canEdit && (
+            <button className="btn ghost" onClick={() => archive(!meta?.archived)} title={meta?.archived ? t("builder.restoreHint") : t("builder.archiveHint")}>
+              <Icon name={meta?.archived ? "refresh" : "trash"} size={15} /> <span className="hide-sm">{meta?.archived ? t("builder.restore") : t("builder.archive")}</span></button>)}
           <button className="btn primary" onClick={openRun}><Icon name="play" size={14} /> {t("db.run")}</button>
         </div>
       </header>

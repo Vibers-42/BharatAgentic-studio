@@ -109,11 +109,12 @@ def require_project(user: User, project_id: int, need: str = "view") -> ProjectA
 def require_graph(user: User, graph_id: int, need: str = "view") -> tuple[dict, ProjectAccess]:
     """need: view (open and run) | edit (owners/admins, or the contributor who created it)."""
     with get_conn() as conn:
-        row = conn.execute("SELECT id, project_id, name, description, graph, created_by, updated_at, created_at "
-                           "FROM graphs WHERE id = %s", (graph_id,)).fetchone()
+        row = conn.execute("SELECT id, project_id, name, description, graph, created_by, updated_at, created_at, "
+                           "archived_at FROM graphs WHERE id = %s", (graph_id,)).fetchone()
     if row is None or row[1] is None:
         raise not_found("No such agent.")
-    graph = dict(zip(["id", "project_id", "name", "description", "graph", "created_by", "updated_at", "created_at"], row))
+    graph = dict(zip(["id", "project_id", "name", "description", "graph", "created_by", "updated_at", "created_at",
+                      "archived_at"], row))
     access = project_access(user.id, graph["project_id"])
     if access is None:
         raise not_found("No such agent.")

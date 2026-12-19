@@ -41,7 +41,7 @@ _LINK_SQL = """
     SELECT s.id, s.graph_id, s.slug, s.rate_per_min, s.created_by, g.project_id, p.org_id, g.name, g.description,
            g.graph, p.local_only
     FROM share_links s JOIN graphs g ON g.id = s.graph_id JOIN projects p ON p.id = g.project_id
-    WHERE s.revoked_at IS NULL AND p.archived_at IS NULL AND {where}"""
+    WHERE s.revoked_at IS NULL AND p.archived_at IS NULL AND g.archived_at IS NULL AND {where}"""
 
 
 def by_slug(slug: str) -> Link | None:
