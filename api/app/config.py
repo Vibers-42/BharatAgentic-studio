@@ -46,6 +46,8 @@ class Settings:
     min_similarity: float = float(os.getenv("RAG_MIN_SIMILARITY", "0.50"))
     # Hybrid search: keyword (full-text) results are merged with the vector results (reciprocal rank fusion).
     hybrid_search: bool = os.getenv("RAG_HYBRID", "true").lower() in ("1", "true", "yes")
+    # Reranking: re-score the merged candidates (similarity + question-word coverage) and drop near-duplicates.
+    rerank: bool = os.getenv("RAG_RERANK", "true").lower() in ("1", "true", "yes")
     max_upload_mb: int = int(os.getenv("MAX_UPLOAD_MB", "20"))
 
     github_token: str = os.getenv("GITHUB_TOKEN", "")

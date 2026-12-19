@@ -8,7 +8,12 @@ Hindi) and by its words (Postgres full-text, which catches exact names, codes an
 The relevance threshold still decides what reaches the model: a chunk counts when its similarity to the question
 is at least RAG_MIN_SIMILARITY, or, when the words also matched, at least KEYWORD_MARGIN below it. So a keyword hit
 can rescue a near miss but never brings in an unrelated chunk, and a question the documents do not cover still
-gets "I don't know"."""
+gets "I don't know".
+
+Reranking (RAG_RERANK, on by default): the merged pool is re-scored by similarity plus COVERAGE_WEIGHT times the share
+of the question's words a chunk contains, and a chunk that mostly repeats one already chosen (word overlap above
+DUPLICATE_OVERLAP; neighbouring chunks overlap by design) is skipped, so the top k hold more different evidence. It
+only reorders and filters candidates: the relevance threshold above still decides what reaches the model."""
 
 import logging
 import re
@@ -25,6 +30,8 @@ POOL = 20             # how many results each search contributes before fusion
 RRF_K = 60            # the usual reciprocal-rank-fusion constant
 KEYWORD_MARGIN = 0.06  # a chunk whose words matched may be this much below the similarity threshold
 MAX_TERMS = 12
+COVERAGE_WEIGHT = 0.10
+DUPLICATE_OVERLAP = 0.6
 
 WORD = re.compile(r"[0-9A-Za-z\u0900-\u097F\u0C00-\u0C7F]+")
 STOP = set("""a an and are as at be been but by can could did do does for from had has have how i if in into is it its
@@ -57,12 +64,37 @@ def fuse(vector: list[store.Chunk], keyword: list[store.Chunk]) -> list[tuple[st
     return [(chunks[i], scores[i], i in by_words) for i in order]
 
 
+def _words(text: str) -> set[str]:
+    return {w for w in WORD.findall(text.lower()) if len(w) > 1 or w.isdigit()}
+
+
+def rerank(question: str, fused: list[tuple[store.Chunk, float, bool]], k: int) -> list[tuple[store.Chunk, float, bool]]:
+    """Re-score by similarity + word coverage, best first, skipping near-duplicates of chosen chunks; at most k."""
+    terms = set(terms_of(question))
+    scored = []
+    for c, score, by_words in fused:
+        words = _words(c.content)
+        coverage = len(terms & words) / len(terms) if terms else 0.0
+        scored.append((c.similarity + COVERAGE_WEIGHT * coverage, c, score, by_words, words))
+    scored.sort(key=lambda x: -x[0])
+    chosen, kept_words = [], []
+    for _, c, score, by_words, words in scored:
+        if any(len(words & w) / max(1, min(len(words), len(w))) > DUPLICATE_OVERLAP for w in kept_words):
+            continue
+        chosen.append((c, score, by_words))
+        kept_words.append(words)
+        if len(chosen) == k:
+            break
+    return chosen
+
+
 def _relevant(c: store.Chunk, by_words: bool, floor: float) -> bool:
     return c.similarity >= floor or (by_words and c.similarity >= floor - KEYWORD_MARGIN)
 
 
 def retrieve(question: str, source_ids: list[str], scope: str = store.INLINE,
-             broad: bool = False, hybrid: bool | None = None) -> tuple[list[store.Chunk], list[store.Chunk]]:
+             broad: bool = False, hybrid: bool | None = None,
+             rerank_on: bool | None = None) -> tuple[list[store.Chunk], list[store.Chunk]]:
     """Return (relevant chunks, all top-k candidates) from the given sources in this scope. Candidates are
     kept for the event detail, so the UI and tests can see why something was judged not relevant.
 
@@ -87,7 +119,9 @@ def retrieve(question: str, source_ids: list[str], scope: str = store.INLINE,
     except Exception:  # the keyword index is a bonus: never let it break an answer
         log.exception("Keyword search failed; using vector search only")
         keyword = []
-    fused = fuse(vector, keyword)[:k]
+    fused = fuse(vector, keyword)
+    use_rerank = settings.rerank if rerank_on is None else rerank_on
+    fused = rerank(question, fused, k) if use_rerank else fused[:k]
     candidates = [c for c, _, _ in fused]
     relevant = [c for c, _, words in fused if _relevant(c, words, settings.min_similarity)]
     if broad and relevant:

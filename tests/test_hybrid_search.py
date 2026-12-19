@@ -82,3 +82,24 @@ def test_keyword_search_in_postgres_finds_exact_codes_within_the_connected_sourc
             from app.db import get_conn
             with get_conn() as conn:
                 conn.execute("DELETE FROM chunks WHERE source_id LIKE 'test_kw_%'")
+
+
+def test_rerank_prefers_chunks_with_the_question_words_and_drops_near_copies():
+    def c(i, sim, text, idx=None):
+        return Chunk(i, "s", "f.pdf", i if idx is None else idx, 1, text, sim)
+    a = c(1, 0.70, "General visiting hours for all wards are 4 pm to 7 pm.")
+    b = c(2, 0.68, "An MRI scan costs Rs 6,500 and needs an appointment.")
+    dup = c(3, 0.69, "An MRI scan costs Rs 6,500 and needs an appointment two days ahead.")
+    out = R.rerank("How much does an MRI scan cost?", [(a, 0.03, False), (b, 0.03, True), (dup, 0.02, True)], k=3)
+    assert [x.id for x, _, _ in out] == [3, 1]  # the best MRI chunk first; its near-copy (2) dropped
+    assert len(out) == 2
+
+
+def test_rerank_can_be_turned_off(monkeypatch):
+    monkeypatch.setattr(R, "settings", dataclasses.replace(R.settings, min_similarity=0.5, top_k=2, hybrid_search=True, rerank=True))
+    monkeypatch.setattr(R.embeddings, "embed_one", lambda q: [0.0])
+    x, y = Chunk(1, "s", "f", 1, 1, "visiting hours", 0.8), Chunk(2, "s", "f", 2, 1, "mri cost rs 6500", 0.75)
+    monkeypatch.setattr(R.store, "search", lambda v, ids, k, scope: [x, y])
+    monkeypatch.setattr(R.store, "keyword_search", lambda terms, v, ids, k, scope: [])
+    assert [c.id for c in R.retrieve("mri cost", ["s"])[1]] == [2, 1]
+    assert [c.id for c in R.retrieve("mri cost", ["s"], rerank_on=False)[1]] == [1, 2]
