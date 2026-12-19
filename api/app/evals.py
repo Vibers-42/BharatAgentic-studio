@@ -365,3 +365,53 @@ def active_run(graph_id: int) -> int | None:
                          "LIMIT 1", (graph_id,)).fetchone()
     return r[0] if r else None
 
+
+
+# ---- comparing two runs (PRD FR-44: compare across versions) -----------------------------------------------------
+
+METRICS = [("accuracy", True), ("faithfulness", True), ("refusal_rate", True), ("telugu_hits", True), ("ms_p50", False)]
+
+
+def verdict(r: dict) -> str:
+    """One word per question, so two runs can be compared question by question."""
+    if r.get("error"):
+        return "error"
+    if r["kind"] == "telugu":
+        return "found" if r.get("retrieved_ok") else "missed"
+    if r["kind"] == "uncovered":
+        return "refused" if r.get("refused") else "answered"
+    if r.get("refused"):
+        return "refused"
+    return {True: "correct", False: "wrong"}.get(r.get("correct"), "ungraded")
+
+
+GOOD = {"covered": "correct", "uncovered": "refused", "telugu": "found"}  # the right result per question kind
+
+
+def compare(a: dict, b: dict) -> dict:
+    """Run b against run a (b is usually the newer one): each score with its change, and the questions whose
+    result changed. Questions are matched when both runs used the same saved question set."""
+    ma, mb = a.get("metrics") or {}, b.get("metrics") or {}
+    metrics = []
+    for name, higher_is_better in METRICS:
+        va, vb = ma.get(name), mb.get(name)
+        delta = round(vb - va, 3) if isinstance(va, (int, float)) and isinstance(vb, (int, float)) else None
+        metrics.append({"name": name, "a": va, "b": vb, "delta": delta,
+                        "better": None if not delta else (delta > 0) == higher_is_better})
+    same = a.get("set_id") is not None and a.get("set_id") == b.get("set_id")
+    changes = []
+    if same:
+        old = {(r["kind"], r["case"]): r for r in a.get("results") or []}
+        for r in b.get("results") or []:
+            before = old.get((r["kind"], r["case"]))
+            if before is None:
+                continue
+            va, vb = verdict(before), verdict(r)
+            if va != vb:
+                good_a, good_b = va == GOOD[r["kind"]], vb == GOOD[r["kind"]]
+                changes.append({"kind": r["kind"], "case": r["case"], "question": r.get("question"), "a": va, "b": vb,
+                                "better": good_b if good_a != good_b else None,
+                                "answer_a": before.get("answer"), "answer_b": r.get("answer")})
+    keep = ("id", "set_id", "status", "model", "judge", "started_at", "total")
+    return {"a": {k: a.get(k) for k in keep}, "b": {k: b.get(k) for k in keep}, "same_questions": same,
+            "metrics": metrics, "changes": changes}

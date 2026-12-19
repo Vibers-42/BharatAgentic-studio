@@ -75,6 +75,8 @@ export default {
     keys: "Gemini key {gemini} · Groq key {groq} (keys stay in .env, never in the browser).", set: "set", missing: "missing",
   },
   evals: {
+    compare: "Compare", compareHint: "Compare run #{a} with the open run #{b}", compareTitle: "Run #{a} → run #{b}", compareScore: "Score", compareChange: "Change", compareOtherSet: "These runs used different questions, so only the scores can be compared. Use \"Re-run same questions\" to compare question by question.", compareNoChange: "Every question got the same result in both runs.", compareChanged: "Questions that changed: {n}",
+    verdict: { correct: "correct", wrong: "wrong", refused: "said I don't know", answered: "answered", found: "found the passage", missed: "missed the passage", error: "error", ungraded: "not graded" },
     kind: { covered: "In documents", uncovered: "Not in documents", telugu: "Telugu" },
     target: "Target {target}", found: "Found", missed: "Missed", refused: "Refused", answeredAnyway: "Answered",
     correct: "Correct", wrong: "Wrong", notJudged: "Not judged", every: "Every question", show: "Show questions",

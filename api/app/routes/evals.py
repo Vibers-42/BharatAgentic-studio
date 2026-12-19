@@ -63,3 +63,17 @@ def get_run(run_id: int, user: User = Depends(current_user)):
         raise not_found("No such evaluation.")
     require_graph(user, run["graph_id"], "edit")
     return run
+
+
+@router.get("/eval-runs/{a}/compare/{b}")
+def compare_runs(a: int, b: int, user: User = Depends(current_user)):
+    """Run b against run a, for the same agent. Both must be finished."""
+    ra, rb = evals.get_run(a), evals.get_run(b)
+    if ra is None or rb is None:
+        raise not_found("No such evaluation.")
+    require_graph(user, ra["graph_id"], "edit")
+    if ra["graph_id"] != rb["graph_id"]:
+        raise HTTPException(400, "Only runs of the same agent can be compared.")
+    if ra["status"] != "done" or rb["status"] != "done":
+        raise HTTPException(409, "Both evaluations must be finished before they can be compared.")
+    return evals.compare(ra, rb)

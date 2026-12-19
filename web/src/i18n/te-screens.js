@@ -76,6 +76,8 @@ export default {
     keys: "Gemini కీ {gemini} · Groq కీ {groq} (కీలు .envలోనే ఉంటాయి, బ్రౌజర్‌లో ఎప్పుడూ కాదు).", set: "ఉంది", missing: "లేదు",
   },
   evals: {
+    compare: "పోల్చండి", compareHint: "రన్ #{a}ని తెరిచిన రన్ #{b}తో పోల్చండి", compareTitle: "రన్ #{a} → రన్ #{b}", compareScore: "స్కోరు", compareChange: "మార్పు", compareOtherSet: "ఈ రన్‌లు వేర్వేరు ప్రశ్నలు వాడాయి, కాబట్టి స్కోర్లు మాత్రమే పోల్చగలం. ప్రశ్నవారీగా పోల్చడానికి \"అవే ప్రశ్నలతో మళ్ళీ\" వాడండి.", compareNoChange: "రెండు రన్‌లలో ప్రతి ప్రశ్నకు అదే ఫలితం వచ్చింది.", compareChanged: "{n} ప్రశ్నలు మారాయి",
+    verdict: { correct: "సరైనది", wrong: "తప్పు", refused: "తెలియదు అంది", answered: "జవాబిచ్చింది", found: "భాగం దొరికింది", missed: "భాగం దొరకలేదు", error: "లోపం", ungraded: "గ్రేడ్ కాలేదు" },
     kind: { covered: "డాక్యుమెంట్‌లలో ఉన్నవి", uncovered: "డాక్యుమెంట్‌లలో లేనివి", telugu: "తెలుగు" },
     target: "లక్ష్యం {target}", found: "దొరికింది", missed: "దొరకలేదు", refused: "నిరాకరించింది", answeredAnyway: "సమాధానం ఇచ్చింది",
     correct: "సరైనది", wrong: "తప్పు", notJudged: "తీర్పు లేదు", every: "ప్రతి ప్రశ్న", show: "ప్రశ్నలు చూపించు",
