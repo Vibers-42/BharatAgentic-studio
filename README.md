@@ -78,7 +78,7 @@ The main pieces of the [PRD](docs/final-product/PRD.md) that the prototype does 
 | **R3** Guardrails and usage analytics | Phone, Aadhaar, email and PAN masked before the model and in logs; prompt injection blocked in English, Telugu and Hindi (10/10 attacks, 0/10 false alarms); Analytics page with unanswered questions; 30 questions a minute per share link | `tests/test_guardrails_r3.py`, `tests/data/injection_attacks.json`, `tests/test_analytics_db.py` |
 | **R4** Roles and protection of documents | Admin, Builder and End user; every action checked on the server (403); rate limits (429); input validation; safe errors; argon2 password hashes; secrets only in `.env`; Audit log page for admins | [docs/ROLES.md](docs/ROLES.md), `tests/test_roles_r4_db.py` |
 | **R5** Telugu, Hindi and small phones | Every main screen in English, తెలుగు and हिन्दी with a switch; answers read aloud (te-IN, hi-IN, en-IN); no sideways scrolling at 360 px; 5-step tour, replayable from Settings | [Lighthouse accessibility 100](docs/results/lighthouse/README.md), `web/src/i18n/i18n.test.js` |
-| **NFR** Speed, tests, setup | Answers in about 1 second (95th percentile 1.3 s, target 5 s); 512 api + 48 web tests, backend coverage 87%; one end-to-end test of the main flow; one-command setup | [docs/results/performance.md](docs/results/performance.md), [docs/results/coverage.txt](docs/results/coverage.txt) |
+| **NFR** Speed, tests, setup | Answers in about 1 second (95th percentile 1.3 s, target 5 s); 662 api + 96 web tests, backend coverage 86%; one end-to-end test of the main flow; one-command setup | [docs/results/performance.md](docs/results/performance.md), [docs/results/coverage.txt](docs/results/coverage.txt) |
 
 ## Architecture
 
@@ -207,7 +207,7 @@ any newer database migrations on its own when it starts, so a backup from an old
 
 | Check | Command (PowerShell, app running) | Result |
 |---|---|---|
-| Every test, with backend coverage | `powershell -ExecutionPolicy Bypass -File scripts\test-all.ps1` | 512 api + 48 web tests; coverage report in `docs/results/coverage.txt` (fails under 60%) |
+| Every test, with backend coverage | `powershell -ExecutionPolicy Bypass -File scripts\test-all.ps1` | 662 api + 96 web tests; coverage report in `docs/results/coverage.txt` (fails under 60%) |
 | End-to-end main flow | included above: `tests/test_e2e_main_flow_db.py` | company → roles → upload → generate agent → publish → cited answer → share link → blocked attack → analytics → audit log |
 | Answer speed | `python scripts\perf.py` (uses about 12 free Groq requests) | `docs/results/performance.md` |
 | Accessibility at 360 px | see [docs/results/lighthouse](docs/results/lighthouse/README.md) | Lighthouse 100 |
