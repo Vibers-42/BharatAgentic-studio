@@ -524,7 +524,9 @@ def run(ctx: RunContext, node: Node, graph: Graph) -> Iterator[dict]:
         return finish(mode="rag", model_called=True, claims=ctx.claims,
                       reason="No sentence of the model's answer was backed by the source it cited.")
     rechecked = citations.check(verified["answer"], evidence)  # keep only citations still used
-    ctx.answer, ctx.citations, ctx.supported = rechecked["answer"], rechecked["citations"], bool(rechecked["citations"])
+    # An answer whose sentences could not be checked is shown with its warning, but never marked as supported.
+    ctx.answer, ctx.citations = rechecked["answer"], rechecked["citations"]
+    ctx.supported = bool(ctx.citations) and verified.get("checked", True) is not False
     if partial and ctx.supported:
         ctx.partial = True
         ctx.answer = f"{ctx.answer} {prompt.missing_note(ctx.language, ctx.roman)}"

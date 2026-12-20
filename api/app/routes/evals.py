@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from .. import evals, versions
+from ..config import settings
 from ..access import not_found, require_graph
 from ..auth import User, current_user
 from ..db import get_conn
@@ -44,7 +45,7 @@ def start(graph_id: int, req: StartRequest | None = None, user: User = Depends(c
     if not source_map:
         raise HTTPException(400, "Connect at least one document to this agent: the test questions come from its documents.")
     agent = graph.of_type("agent")[0]
-    local_only = bool(agent.config.get("local_only")) or access.local_only
+    local_only = bool(agent.config.get("local_only")) or access.local_only or settings.local_only  # server-wide too
     owner = {"org_id": access.org_id, "project_id": row["project_id"], "graph_id": graph_id, "conversation_id": None}
     run_id = evals.start(graph, source_map, owner, user.id, local_only, req.set_id)
     return {"run_id": run_id}

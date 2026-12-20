@@ -15,6 +15,8 @@ class ScreenGuard extends Component {
   constructor(props) { super(props); this.state = { failed: false }; }
   static getDerivedStateFromError() { return { failed: true }; }
   componentDidCatch(error) { console.error(error); }
+  // A new screen gets a fresh chance (not a new key: that would unmount the kept-alive builder and lose its work).
+  componentDidUpdate(prev) { if (prev.screen !== this.props.screen && this.state.failed) this.setState({ failed: false }); }
   render() {
     if (!this.state.failed) return this.props.children;
     return (
@@ -29,8 +31,13 @@ class ScreenGuard extends Component {
 // After the app is rebuilt, an open tab may ask for a screen file that no longer exists. Reload once to get the
 // new version instead of showing an empty page (sessionStorage stops a reload loop).
 function load(importer) {
-  return importer().then((m) => { sessionStorage.removeItem("chunk-reload"); return m; }).catch((err) => {
-    if (!sessionStorage.getItem("chunk-reload")) { sessionStorage.setItem("chunk-reload", "1"); window.location.reload(); return new Promise(() => {}); }
+  const store = {  // sessionStorage can be blocked (private modes, strict settings): never let that break loading
+    get() { try { return sessionStorage.getItem("chunk-reload"); } catch { return "1"; } },
+    set() { try { sessionStorage.setItem("chunk-reload", "1"); } catch { /* no storage: no auto reload */ } },
+    clear() { try { sessionStorage.removeItem("chunk-reload"); } catch { /* ignore */ } },
+  };
+  return importer().then((m) => { store.clear(); return m; }).catch((err) => {
+    if (!store.get()) { store.set(); window.location.reload(); return new Promise(() => {}); }
     throw err;
   });
 }
@@ -269,7 +276,7 @@ function Shell({ session, screen, reload, themeButton, onSignedOut }) {
         </header>
         <main id="main" className={`main screen-${view}`}>
           <SpendBanner project={project} />
-          <ScreenGuard key={screen}>
+          <ScreenGuard screen={screen}>
           <Suspense fallback={<Loading />}>
           {view === "overview" && <Overview {...ctx} />}
           {view === "projects" && <Projects {...ctx} />}
