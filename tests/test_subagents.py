@@ -77,3 +77,13 @@ def test_unknown_step_counts_fall_back_to_four(monkeypatch, searches, full_graph
     script(monkeypatch, *[step("search", query=f"refund q{i}") for i in range(8)], "Done [1].")
     events = ask(with_router(planned(full_graph, keep_tools=False), max_steps=value), "Refunds?")
     assert len([x for x in steps_of(events) if not x.get("automatic")]) == planning.MAX_STEPS
+
+
+def test_a_delegate_step_needs_subagents_switched_on_and_a_task():
+    """The planner only accepts "delegate" when subagents are on, and only with a task to hand over."""
+    off, problem = planning.parse('{"action": "delegate", "task": "CT scan price"}', [], delegate=False)
+    assert off is None and problem == "Subagents are not switched on for this agent."
+    empty, problem = planning.parse('{"action": "delegate", "task": "  "}', [], delegate=True)
+    assert empty is None and problem == "The model delegated without a task."
+    ok, problem = planning.parse('{"action": "delegate", "task": "CT scan price"}', [], delegate=True)
+    assert problem is None and ok.action == "delegate" and ok.task == "CT scan price"
