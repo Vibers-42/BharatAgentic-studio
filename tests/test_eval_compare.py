@@ -44,3 +44,9 @@ def test_different_question_sets_compare_scores_only():
 def test_verdict_words():
     assert verdict(res("covered", 0, error="timeout")) == "error"
     assert verdict(res("covered", 0, correct=None, refused=False)) == "ungraded"
+
+
+def test_missing_metric_has_no_delta():
+    out = compare(A, {**B, "metrics": {**B["metrics"], "faithfulness": None}})
+    m = {x["name"]: x for x in out["metrics"]}
+    assert m["faithfulness"]["delta"] is None and m["faithfulness"]["better"] is None
