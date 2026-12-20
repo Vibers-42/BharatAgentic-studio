@@ -10,20 +10,28 @@ import Overview from "./Overview.jsx";
 import LangSwitch from "./LangSwitch.jsx"; // Task 6
 import Onboarding, { replayTour } from "./Onboarding.jsx"; // Task 6
 import { t, useLang } from "./i18n/index.js"; // Task 6
+// After the app is rebuilt, an open tab may ask for a screen file that no longer exists. Reload once to get the
+// new version instead of showing an empty page (sessionStorage stops a reload loop).
+function load(importer) {
+  return importer().then((m) => { sessionStorage.removeItem("chunk-reload"); return m; }).catch((err) => {
+    if (!sessionStorage.getItem("chunk-reload")) { sessionStorage.setItem("chunk-reload", "1"); window.location.reload(); return new Promise(() => {}); }
+    throw err;
+  });
+}
 // Screens load when first opened, so the first visit (and a phone opening a share link) downloads far less.
-const Builder = lazy(() => import("./canvas/Builder.jsx"));
-const Chat = lazy(() => import("./Chat.jsx"));
-const Dashboard = lazy(() => import("./Dashboard.jsx"));
-const Knowledge = lazy(() => import("./Knowledge.jsx"));
-const Landing = lazy(() => import("./Landing.jsx"));
-const Members = lazy(() => import("./Members.jsx"));
-const Projects = lazy(() => import("./Projects.jsx"));
-const Evals = lazy(() => import("./Evals.jsx"));
-const Analytics = lazy(() => import("./Analytics.jsx"));
-const Audit = lazy(() => import("./Audit.jsx"));
-const Settings = lazy(() => import("./Settings.jsx"));
-const ShareChat = lazy(() => import("./ShareChat.jsx"));
-const Status = lazy(() => import("./Status.jsx"));
+const Builder = lazy(() => load(() => import("./canvas/Builder.jsx")));
+const Chat = lazy(() => load(() => import("./Chat.jsx")));
+const Dashboard = lazy(() => load(() => import("./Dashboard.jsx")));
+const Knowledge = lazy(() => load(() => import("./Knowledge.jsx")));
+const Landing = lazy(() => load(() => import("./Landing.jsx")));
+const Members = lazy(() => load(() => import("./Members.jsx")));
+const Projects = lazy(() => load(() => import("./Projects.jsx")));
+const Evals = lazy(() => load(() => import("./Evals.jsx")));
+const Analytics = lazy(() => load(() => import("./Analytics.jsx")));
+const Audit = lazy(() => load(() => import("./Audit.jsx")));
+const Settings = lazy(() => load(() => import("./Settings.jsx")));
+const ShareChat = lazy(() => load(() => import("./ShareChat.jsx")));
+const Status = lazy(() => load(() => import("./Status.jsx")));
 const Loading = () => <div className="page-pad" aria-busy="true"><div className="skeleton-line" /><div className="skeleton-line" /></div>;
 
 function parseHash() {
