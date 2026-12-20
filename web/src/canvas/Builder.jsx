@@ -46,6 +46,7 @@ function BuilderInner({ project }) {
   const [statuses, setStatuses] = useState({});
   const [toolActivity, setToolActivity] = useState({});
   const [question, setQuestion] = useState("");
+  const [chat, setChat] = useState([]); // the test chat: finished turns of this canvas, so follow-ups work
   const [streamed, setStreamed] = useState("");
   const [result, setResult] = useState(null);
   const [log, setLog] = useState([]);
@@ -250,6 +251,7 @@ function BuilderInner({ project }) {
       setSelectedId(null);
       setDesign(null);
       resetRun();
+      setChat([]);
       setTimeout(() => flow.fitView({ padding: 0.15, maxZoom: 1, duration: 300 }), 50);
       say(t("builder.opened", { name: label }));
     } catch (err) {
@@ -269,6 +271,7 @@ function BuilderInner({ project }) {
     setSelectedId(null);
     setDesign(null);
     resetRun();
+    setChat([]);
     setTimeout(() => flow.fitView({ padding: 0.15, maxZoom: 1, duration: 300 }), 50);
   }
 
@@ -285,6 +288,7 @@ function BuilderInner({ project }) {
     setErrors(NO_ERRORS);
     setSelectedId(null);
     resetRun();
+    setChat([]);
     setDesign(data);
     setDesigning(false);
     setPanel("inspect");
@@ -310,12 +314,16 @@ function BuilderInner({ project }) {
     }
     setBusy(true);
     const t0 = performance.now();
+    const asked = question;
+    let final = null;
+    let tools = [];
+    const history = chat.flatMap((c) => [{ role: "user", text: c.question.slice(0, 1500) }, { role: "assistant", text: (c.result.answer || "").slice(0, 1500) }]).slice(-8);
     try {
       // Editors run the canvas as drawn (unsaved edits included) inside this project; everyone else runs the
       // saved agent. The api decides from its own records which sources each may search.
       const body = canEdit
-        ? { question, graph: graph(), ...(graphId ? { graph_id: graphId } : { project_id: project.id }) }
-        : { question, graph_id: graphId };
+        ? { question, history, graph: graph(), ...(graphId ? { graph_id: graphId } : { project_id: project.id }) }
+        : { question, history, graph_id: graphId };
       runAbort.current = new AbortController();
       await runPipeline(body, (ev) => {
         if (ev.type !== "token") setLog((l) => [...l, { t: performance.now() - t0, ev }]);
@@ -327,18 +335,26 @@ function BuilderInner({ project }) {
           setRunTools((t) => [...t, { node_id: ev.node_id, tool: ev.tool, args: ev.args, pending: true }]);
         }
         if (ev.type === "tool_result") {
+          tools = [...tools, ev];
           setToolActivity((a) => ({ ...a, [ev.node_id]: ev }));
           setRunTools((t) => [...t.filter((x) => !(x.pending && x.node_id === ev.node_id)), ev]);
         }
         if (ev.type === "approval_required") setApprovals((a) => [...a, { ask: ev, decision: null }]);
         if (ev.type === "approval_result") setApprovals((a) => a.map((x) => (x.ask.approval_id === ev.approval_id ? { ...x, decision: ev.decision } : x)));
-        if (ev.type === "result") setResult(ev);
+        if (ev.type === "result") { setResult(ev); final = ev; }
         if (ev.type === "error") setRunError(ev.code === "access_revoked" ? t("builder.revoked") : `${ev.stage}: ${ev.message}`);
       }, runAbort.current.signal);
     } catch (err) {
       setRunError(err.name === "AbortError" ? t("builder.stopped") : err.message);
     } finally {
       setBusy(false);
+    }
+    if (final) { // the answer moves into the test chat; the canvas keeps this run's block statuses and log
+      setChat((c) => [...c, { question: asked, result: final, tools }]);
+      setResult(null);
+      setStreamed("");
+      setRunTools([]);
+      setQuestion("");
     }
   }
 
@@ -457,6 +473,7 @@ function BuilderInner({ project }) {
                 errors={selected ? errors.byNode[selected.id] : null} onChangedSources={refreshSources} />
             ) : (
               <RunConsole question={question} setQuestion={setQuestion} onRun={run} busy={busy} log={log}
+                chat={chat} onClearChat={() => { setChat([]); resetRun(); }}
                 streamed={streamed} result={result} toolCalls={runTools} runError={runError} approvals={approvals}
                 onStop={() => runAbort.current?.abort()} agentInfo={agentInfo} inputRef={questionRef} />
             )}

@@ -213,6 +213,7 @@ export default {
     addHint: "{name} जोड़ें (क्लिक करें, या कैनवास पर खींचें)",
   },
   runlog: {
+    testChat: "टेस्ट चैट", clearChat: "साफ़ करें", followUp: "नीचे अगला सवाल पूछें: एजेंट यह टेस्ट चैट देखता है। यहाँ कुछ भी सेव नहीं होता।",
     delegate: "\"{task}\" सबएजेंट को सौंपें",
     chose: "{name} ने “{route}” चुना: {why}", searched: "{name} पूरा · खोजा {list} · {n} प्रासंगिक अंश",
     blocked: "{name} ने रोका: {reason}", refused: "सवाल मना किया गया", step: "चरण {n}",

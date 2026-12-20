@@ -16,7 +16,7 @@ import json
 import time
 from pathlib import Path
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -44,6 +44,11 @@ DEFAULT_GRAPH = Path(__file__).resolve().parent.parent / "pipeline" / "examples"
 RECHECK_SECONDS = 2.0
 
 
+class Turn(BaseModel):
+    role: Literal["user", "assistant"]
+    text: Annotated[str, Field(max_length=20000)]  # an answer can be long; only 600 characters are used
+
+
 class RunRequest(BaseModel):
     question: Annotated[str, Field(max_length=4000)]
     language: Annotated[str, Field(max_length=10)] | None = None   # "en", "te" or "hi"; None lets the input stage decide
@@ -54,6 +59,21 @@ class RunRequest(BaseModel):
     request_id: Annotated[str, Field(max_length=100)] | None = None  # client id for this question; a retry with the same id is refused (no duplicates)
     model: Annotated[str, Field(max_length=40)] | None = None      # "gemini", "groq", "local" or "local_small"; None uses the agent node's setting
     local_only: bool = False      # privacy: never call a cloud LLM API for this question, not even as fallback
+    # The builder's test chat: its earlier turns, so follow-ups work without saving a conversation. Ignored when a
+    # conversation_id is given (that history comes from the database).
+    history: Annotated[list[Turn], Field(max_length=20)] = []
+
+
+def _test_chat_history(turns: list["Turn"]) -> list[tuple[str, str]]:
+    """The last few test-chat turns, cut and masked like stored messages. A turn that looks like an injection is
+    dropped, so history cannot carry what the guardrails would refuse as a question."""
+    from ..pipeline.stages.guardrails import injection_rule
+    out = []
+    for turn in turns[-settings.history_messages:]:
+        text = mask_text(turn.text.strip())[:600]
+        if text and injection_rule(text) is None:
+            out.append((turn.role, text))
+    return out
 
 
 @router.get("/default")
@@ -288,6 +308,8 @@ def run(req: RunRequest, stream: bool = True, user: User = Depends(current_user)
         local_only = True  # over the limit: a local model may still answer, but never fall back to a paid cloud API
 
     history, previous_citations = _history(conversation["id"]) if conversation else ([], [])
+    if not conversation and req.history:
+        history = _test_chat_history(req.history)
     history_summary = chat_memory.summary_of(conversation["id"]) if conversation else ""
     if conversation:
         try:

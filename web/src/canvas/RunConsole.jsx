@@ -45,10 +45,25 @@ function tone(ev) {
   return "ok";
 }
 
-export default function RunConsole({ question, setQuestion, onRun, busy, log, streamed, result, toolCalls, runError, agentInfo, inputRef, approvals = [], onStop }) {
+export default function RunConsole({ question, setQuestion, onRun, busy, log, streamed, result, toolCalls, runError, agentInfo, inputRef, approvals = [], onStop, chat = [], onClearChat }) {
   useLang(); // re-render when the language changes
   return (
     <div className="run-console">
+      {chat.length > 0 && (
+        <div className="test-chat" aria-label={t("runlog.testChat")}>
+          <div className="test-chat-head">
+            <span className="section-label">{t("runlog.testChat")} <span className="muted">({chat.length})</span></span>
+            <button type="button" className="btn ghost btn-xs" onClick={onClearChat} disabled={busy}>{t("runlog.clearChat")}</button>
+          </div>
+          {chat.map((c, i) => (
+            <div key={i} className="test-turn">
+              <p className="test-q">{c.question}</p>
+              <AnswerCard result={c.result} toolCalls={c.tools} />
+            </div>
+          ))}
+          <p className="muted small">{t("runlog.followUp")}</p>
+        </div>
+      )}
       <form className="run-form" onSubmit={onRun}>
         <label htmlFor="run-q" className="field-label">{t("analytics.question")}</label>
         <textarea id="run-q" ref={inputRef} value={question} rows={3}
@@ -91,7 +106,7 @@ export default function RunConsole({ question, setQuestion, onRun, busy, log, st
         </details>
       )}
 
-      {!busy && !result && !log.length && (
+      {!busy && !result && !log.length && !chat.length && (
         <div className="empty small-empty">
           <Icon name="sparkle" size={22} />
           <p>{t("runlog.empty")}</p>

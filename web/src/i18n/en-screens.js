@@ -212,6 +212,7 @@ export default {
     addHint: "Add {name} (click, or drag onto the canvas)",
   },
   runlog: {
+    testChat: "Test chat", clearChat: "Clear", followUp: "Ask a follow-up below: the agent sees this test chat. Nothing here is saved.",
     delegate: "hand \"{task}\" to a subagent",
     chose: "{name} chose “{route}”: {why}", searched: "{name} done · searched {list} · {n} relevant chunk(s)",
     blocked: "{name} blocked: {reason}", refused: "question refused", step: "step {n}",

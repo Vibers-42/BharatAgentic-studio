@@ -890,3 +890,10 @@ html, body { overflow-x: hidden; }
 .compare-changes { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
 .compare-changes li { padding: 8px 10px; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,.08)); }
 .compare-changes li strong { color: inherit; }
+
+/* Builder test chat */
+.test-chat { display: grid; gap: 10px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); }
+.test-chat-head { display: flex; align-items: center; justify-content: space-between; }
+.test-turn { display: grid; gap: 6px; }
+.test-q { justify-self: end; max-width: 90%; margin: 0; padding: 6px 10px; border-radius: 12px 12px 2px 12px;
+  background: var(--accent-soft, rgba(99,102,241,.15)); white-space: pre-wrap; }
