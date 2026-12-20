@@ -103,6 +103,22 @@ All ports listen on this computer only (127.0.0.1).
 
 Never commit `.env` (it is git-ignored).
 
+### Optional: sign in with GitHub and Google
+
+Email and password sign-in always works. The **Continue with GitHub / Google** buttons appear only after you add
+that provider's keys:
+
+1. **GitHub:** github.com → Settings → Developer settings → OAuth Apps → New OAuth App.
+   Homepage `http://localhost:3000`, callback `http://localhost:3000/api/auth/oauth/github/callback`.
+   Put the client ID and secret in `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+2. **Google:** console.cloud.google.com → APIs & Services → Credentials → OAuth client ID → Web application.
+   Redirect URI `http://localhost:3000/api/auth/oauth/google/callback`. Put the values in `GOOGLE_CLIENT_ID` and
+   `GOOGLE_CLIENT_SECRET` (while the consent screen is in "Testing", add your team as test users).
+3. Restart the api: `docker compose up -d api`.
+
+With GitHub sign-in, **Settings → Connected accounts → Allow private repositories** lets Knowledge read your
+private repositories (the token is stored encrypted).
+
 ---
 
 ## 6. First steps in the app
