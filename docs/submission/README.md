@@ -6,7 +6,7 @@ page it came from.
 
 Repository: https://github.com/Vibers-42/BharatAgentic-studio
 
-**Live demo (during judging):** https://wood-pension-options-describe.trycloudflare.com — runs on the team's
+**Live demo (during judging):** https://misc-map-felt-wrapped.trycloudflare.com — runs on the team's
 laptop through a free Cloudflare tunnel, so it is available only while that laptop is on.
 
 ---
