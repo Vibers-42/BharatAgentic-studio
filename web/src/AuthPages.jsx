@@ -32,14 +32,13 @@ export function oauthError() {
   return text === key ? t("auth.oauthErr.failed") : text;
 }
 
+// Both buttons are always shown. On a server without that provider's keys, the click comes back here with a
+// clear "not set up on this server" message instead of the button being hidden.
 function ProviderButtons() {
-  const [on, setOn] = useState({});
-  useEffect(() => { api("/auth/oauth/providers").then(setOn).catch(() => setOn({})); }, []);
-  if (!on.github && !on.google) return null;
   return (
     <div className="stack oauth-buttons">
-      {on.github && <a className="btn oauth-btn" href="/api/auth/oauth/github/start"><Icon name="repo" size={16} /> {t("auth.withGithub")}</a>}
-      {on.google && <a className="btn oauth-btn" href="/api/auth/oauth/google/start"><span className="g-mark" aria-hidden="true">G</span> {t("auth.withGoogle")}</a>}
+      <a className="btn oauth-btn" href="/api/auth/oauth/github/start"><Icon name="repo" size={16} /> {t("auth.withGithub")}</a>
+      <a className="btn oauth-btn" href="/api/auth/oauth/google/start"><span className="g-mark" aria-hidden="true">G</span> {t("auth.withGoogle")}</a>
       <p className="or-line muted small"><span>{t("auth.orEmail")}</span></p>
     </div>
   );
