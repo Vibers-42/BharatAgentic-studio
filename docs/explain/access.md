@@ -21,3 +21,11 @@ Reads, `/health`, `/public/share/`, `/auth/login`, and `/auth/register` are skip
 
 ## Passwords and secrets
 `api/app/auth.py` hashes passwords with Argon2id (with a dummy check for unknown users). Sessions and API tokens are stored as SHA-256 hashes. Browser cookies are `HttpOnly` and `SameSite=Lax`, and writes need `X-CSRF-Token`. Secrets live in git-ignored `.env`; database passwords are stored encrypted and never returned.
+
+## How to show R4 in the demo
+1. Sign in as **Admin** (workspace owner or admin) and, in a second browser window, sign in as **End user** (project viewer).
+2. As **End user**, open the project and ask a question (`200`), showing read access works.
+3. As **End user**, try a protected action such as deleting a source (`DELETE /sources/{source_id}`) or reading `GET /orgs/{org_id}/audit` to show **403**.
+4. Sign out and submit a wrong password on `POST /auth/login` 10 times (`401` each time).
+5. Submit an 11th wrong sign-in to trigger **429** (`Too many failed sign-in attempts. Wait 10 minutes and try again.`).
+6. Switch back to **Admin**, open the **Audit log** page (`web/src/Audit.jsx`), and show the refused action marked `denied` and the `auth.sign_in_failed` entries.
