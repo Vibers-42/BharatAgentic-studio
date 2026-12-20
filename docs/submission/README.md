@@ -7,7 +7,25 @@ page it came from.
 Repository: https://github.com/Vibers-42/BharatAgentic-studio
 
 **Live demo (during judging):** https://misc-map-felt-wrapped.trycloudflare.com — runs on the team's
-laptop through a free Cloudflare tunnel, so it is available only while that laptop is on.
+laptop through a free Cloudflare tunnel, so it is available only while that laptop is on. Sign in with email,
+or with **Continue with GitHub**.
+
+---
+
+## What it does (Phase-2 requirements)
+
+| Requirement | What is built |
+|---|---|
+| **R1 Agent builder and deployment** | One sentence → pipeline Input → Guardrails → Router → Agent → Output on a visual canvas; PDF/DOCX upload (50 pages ready in under 2 minutes, indexed in the background); public share link and embed widget; version history with publish and rollback |
+| **R2 Grounded multilingual answers** | Every answer cites file and page; unsupported sentences are removed; uncovered questions are refused; generated test set with accuracy, faithfulness, refusal and Telugu-retrieval scores on the Evaluation page |
+| **R3 Guardrails and analytics** | Phone and Aadhaar-like numbers masked in inputs and logs; prompt-injection blocking (tested on 10 crafted attacks in English, Telugu and Hindi: at least 9 must be blocked, and no normal question); unanswered questions listed for the builder; each share link limited to 30 requests a minute |
+| **R4 Roles and protection** | Admin, Builder and End user roles checked on every action (403); validated inputs and rate limits (429); Argon2 password hashes, secrets only in `.env`, encrypted tokens; audit log for critical actions, visible to admins |
+| **R5 Telugu, Hindi, accessibility** | Every screen in English, Telugu and Hindi with a language switch; answers read aloud in the chosen language; works on a 360 px phone; replayable 5-step onboarding |
+| **NFR** | Answers in about 0.9 s (median); 667 api + 97 web automated tests, 86% backend coverage, one test command; one-command setup |
+
+Also built: model-driven agent (plans its own steps, with subagents), hybrid search with reranking, read-only
+database connections (PostgreSQL, MySQL, SQLite, MongoDB), web and HTTP tools, approval before risky tool
+actions, spend limits, API tokens, and sign-in with GitHub and Google (private GitHub repositories as knowledge).
 
 ---
 
@@ -110,16 +128,20 @@ Never commit `.env` (it is git-ignored).
 
 How it works and what each message means: [docs/explain/sign-in-github-google.md](../explain/sign-in-github-google.md).
 
-Email and password sign-in always works. The **Continue with GitHub / Google** buttons appear only after you add
-that provider's keys:
+Email and password sign-in always works without any keys. The **Continue with GitHub / Google** buttons are always
+shown; on a server without that provider's keys they answer *"This sign-in option is not set up on this server."*
+(the designed behaviour, not a failure). To turn them on, `PUBLIC_URL` must be the address people open
+(`http://localhost:3000` on your own computer):
 
 1. **GitHub:** github.com → Settings → Developer settings → OAuth Apps → New OAuth App.
-   Homepage `http://localhost:3000`, callback `http://localhost:3000/api/auth/oauth/github/callback`.
-   Put the client ID and secret in `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+   Homepage `{PUBLIC_URL}`, callback `{PUBLIC_URL}/api/auth/oauth/github/callback`; leave "Expire user access tokens"
+   off. Put the client ID and secret in `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
 2. **Google:** console.cloud.google.com → APIs & Services → Credentials → OAuth client ID → Web application.
-   Redirect URI `http://localhost:3000/api/auth/oauth/google/callback`. Put the values in `GOOGLE_CLIENT_ID` and
-   `GOOGLE_CLIENT_SECRET` (while the consent screen is in "Testing", add your team as test users).
-3. Restart the api: `docker compose up -d api`.
+   Redirect URI `{PUBLIC_URL}/api/auth/oauth/google/callback`. Put the values in `GOOGLE_CLIENT_ID` and
+   `GOOGLE_CLIENT_SECRET` (while the consent screen is in "Testing", only the test users you add can sign in).
+3. Restart the api: `docker compose up -d api`, and start sign-in from the `PUBLIC_URL` address.
+
+The live demo has GitHub sign-in turned on.
 
 With GitHub sign-in, **Settings → Connected accounts → Allow private repositories** lets Knowledge read your
 private repositories (the token is stored encrypted).
@@ -141,7 +163,7 @@ private repositories (the token is stored encrypted).
 
 | What | Command (in the project folder) | Result |
 |---|---|---|
-| Every test, with backend coverage | `powershell -ExecutionPolicy Bypass -File scripts\test-all.ps1` | 662 api + 96 web tests, 86% coverage |
+| Every test, with backend coverage | `powershell -ExecutionPolicy Bypass -File scripts\test-all.ps1` | 667 api + 97 web tests, 86% coverage |
 | Answer speed | `python scripts\perf.py` | median about 0.9 s (target under 5 s) |
 
 Results are saved in `docs/results/`.
@@ -159,4 +181,19 @@ Results are saved in `docs/results/`.
 | Blank page after an update | press **Ctrl+Shift+R** once |
 | "Read aloud" says no Telugu voice | use Microsoft Edge (it has free Telugu and Hindi voices) |
 
-More detail: the main [README](../../README.md) and [docs/TECHNICAL_DETAILS.md](../TECHNICAL_DETAILS.md).
+| "This sign-in option is not set up on this server." | that provider has no keys in `.env`; use email sign-in, or see section 5 |
+| "That sign-in link expired" | start GitHub/Google sign-in from the same address as `PUBLIC_URL`, within 10 minutes |
+
+---
+
+## 9. Where to read more
+
+| Document | What it covers |
+|---|---|
+| [README](../../README.md) | full overview, architecture diagram, features and requirement map |
+| [docs/TECHNICAL_DETAILS.md](../TECHNICAL_DETAILS.md) | how each part works in the code |
+| [docs/explain/](../explain/) | one short guide per area: agentic, versions and sharing, evaluation, guardrails, access, languages and UI, sign-in |
+| [docs/ROLES.md](../ROLES.md) | what Admin, Builder and End user can do |
+| [docs/results/](../results/) | test, coverage and performance results |
+| [docs/final-product/](../final-product/) | the full product plan this prototype is built towards |
+
