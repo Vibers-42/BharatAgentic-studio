@@ -155,9 +155,16 @@ function Shell({ session, screen, reload, themeButton, onSignedOut }) {
   useEffect(() => { if (projectId) remember("project", projectId); }, [projectId]);
 
   const project = projects?.find((p) => p.id === projectId) || null;
-  useEffect(() => { if (screen === "agents" && project) setBuilderOpened(project.id); }, [screen, project]);
+  
   const isAdmin = org && ["owner", "admin"].includes(org.role);
-  const visible = SCREENS.filter(([key]) => (key === "members" ? org?.kind === "company" : key === "audit" ? isAdmin : true));
+  // An End user (project viewer) only asks questions: hide the pages for building and managing. The api refuses
+  // them anyway (403); hiding them keeps the app simple for people who only chat.
+  const endUser = !isAdmin && !!project && !project.can_contribute;
+  const BUILDER_ONLY = ["knowledge", "agents", "evaluation", "analytics", "usage", "members"];
+  const visible = SCREENS.filter(([key]) => (endUser && BUILDER_ONLY.includes(key) ? false
+    : key === "members" ? org?.kind === "company" : key === "audit" ? isAdmin : true));
+  const view = screen === "status" || visible.some(([key]) => key === screen) ? screen : "chat";
+  useEffect(() => { if (view === "agents" && project) setBuilderOpened(project.id); }, [view, project]);
 
   async function signOut() {
     try { await api("/auth/logout", { method: "POST" }); } catch { /* already ended */ }
@@ -173,8 +180,8 @@ function Shell({ session, screen, reload, themeButton, onSignedOut }) {
     setDrawer(false);
   }
 
-  const ctx = { session, org, isAdmin, project, projects, setProjectId, reloadProjects: loadProjects, reloadMe: reload };
-  const title = t(`nav.${SCREENS.some(([k]) => k === screen) ? screen : screen === "status" ? "status" : "overview"}`);
+  const ctx = { session, org, isAdmin, endUser, project, projects, setProjectId, reloadProjects: loadProjects, reloadMe: reload };
+  const title = t(`nav.${SCREENS.some(([k]) => k === view) ? view : view === "status" ? "status" : "overview"}`);
 
   return (
     <div className={`app${drawer ? " drawer-open" : ""}`}>
@@ -205,8 +212,8 @@ function Shell({ session, screen, reload, themeButton, onSignedOut }) {
 
         <nav>
           {visible.map(([key, , icon]) => (
-            <a key={key} href={`#/app/${key}`} className={`nav-item${screen === key ? " on" : ""}`}
-              aria-current={screen === key ? "page" : undefined} onClick={() => setDrawer(false)}>
+            <a key={key} href={`#/app/${key}`} className={`nav-item${view === key ? " on" : ""}`}
+              aria-current={view === key ? "page" : undefined} onClick={() => setDrawer(false)}>
               <Icon name={icon} size={18} /> <span>{t(`nav.${key}`)}</span>
             </a>
           ))}
@@ -236,26 +243,26 @@ function Shell({ session, screen, reload, themeButton, onSignedOut }) {
           <span className="topbar-tools"><LangSwitch />
             <button className="btn ghost icon-btn sm" onClick={replayTour} aria-label={t("shell.help")} title={t("shell.help")}>?</button></span>
         </header>
-        <main id="main" className={`main screen-${screen}`}>
+        <main id="main" className={`main screen-${view}`}>
           <SpendBanner project={project} />
           <Suspense fallback={<Loading />}>
-          {screen === "overview" && <Overview {...ctx} />}
-          {screen === "projects" && <Projects {...ctx} />}
-          {screen === "knowledge" && <Gate project={project}><Knowledge {...ctx} /></Gate>}
+          {view === "overview" && <Overview {...ctx} />}
+          {view === "projects" && <Projects {...ctx} />}
+          {view === "knowledge" && <Gate project={project}><Knowledge {...ctx} /></Gate>}
           {/* The builder stays mounted (only hidden) once opened, so an unsaved or generated agent, its run and its
               canvas survive a visit to another tab. A new project gets a fresh builder (key). */}
-          {project && (screen === "agents" || builderOpened === project.id) && (
-            <div className="keep-alive" hidden={screen !== "agents"}><Builder key={project.id} {...ctx} /></div>
+          {project && (view === "agents" || builderOpened === project.id) && !endUser && (
+            <div className="keep-alive" hidden={view !== "agents"}><Builder key={project.id} {...ctx} /></div>
           )}
-          {screen === "agents" && !project && <Gate project={project} />}
-          {screen === "chat" && <Gate project={project}><Chat key={project?.id} {...ctx} /></Gate>}
-          {screen === "evaluation" && <Gate project={project}><Evals key={project?.id} {...ctx} /></Gate>}{/* Task 3 */}
-          {screen === "analytics" && <Gate project={project}><Analytics key={project?.id} {...ctx} /></Gate>}{/* Task 4 */}
-          {screen === "audit" && <Audit key={org?.id} {...ctx} />}{/* Task 5 */}
-          {screen === "usage" && <Dashboard {...ctx} />}
-          {screen === "members" && <Members {...ctx} />}
-          {screen === "settings" && <Settings {...ctx} />}
-          {screen === "status" && <Status />}
+          {view === "agents" && !project && <Gate project={project} />}
+          {view === "chat" && <Gate project={project}><Chat key={project?.id} {...ctx} /></Gate>}
+          {view === "evaluation" && <Gate project={project}><Evals key={project?.id} {...ctx} /></Gate>}{/* Task 3 */}
+          {view === "analytics" && <Gate project={project}><Analytics key={project?.id} {...ctx} /></Gate>}{/* Task 4 */}
+          {view === "audit" && <Audit key={org?.id} {...ctx} />}{/* Task 5 */}
+          {view === "usage" && <Dashboard {...ctx} />}
+          {view === "members" && <Members {...ctx} />}
+          {view === "settings" && <Settings {...ctx} />}
+          {view === "status" && <Status />}
           </Suspense>
         </main>
       </div>

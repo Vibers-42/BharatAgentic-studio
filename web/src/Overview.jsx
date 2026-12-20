@@ -6,7 +6,7 @@ import { api } from "./api.js";
 import Icon from "./Icon.jsx";
 import { useLang } from "./i18n/index.js";
 
-export default function Overview({ org, projects, setProjectId, session }) {
+export default function Overview({ org, projects, setProjectId, session, endUser }) {
   const { t, locale } = useLang();
   const [info, setInfo] = useState(null);
   const [recent, setRecent] = useState([]);
@@ -39,7 +39,7 @@ export default function Overview({ org, projects, setProjectId, session }) {
           {info?.description && <p className="muted">{info.description}</p>}
         </div>
         <div className="head-actions">
-          <a className="btn" href="#/app/knowledge"><Icon name="upload" size={15} /> {t("overview.addKnowledge")}</a>
+          {!endUser && <a className="btn" href="#/app/knowledge"><Icon name="upload" size={15} /> {t("overview.addKnowledge")}</a>}
           <a className="btn primary" href="#/app/chat"><Icon name="chat" size={15} /> {t("overview.ask")}</a>
         </div>
       </header>
