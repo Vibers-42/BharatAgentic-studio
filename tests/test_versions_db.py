@@ -137,3 +137,10 @@ def test_an_invalid_agent_is_not_published(world):
     r = o.post(f"/graphs/{gid}/versions")
     assert r.status_code == 422
     assert o.get(f"/graphs/{gid}/versions").json()["versions"] == []
+
+
+def test_diff_rejects_versions_from_different_agents(world):
+    o = world["owner"]
+    first = o.post(f"/graphs/{new_agent(world)}/versions").json()
+    second = o.post(f"/graphs/{new_agent(world)}/versions").json()
+    assert o.get(f"/versions/{first['id']}/diff/{second['id']}").status_code == 400
