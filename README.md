@@ -154,6 +154,8 @@ Never commit `.env`; it is git-ignored.
 
 ### Sign in with GitHub and Google (optional)
 
+How it works in the code, what each message means and how to check it: [docs/explain/sign-in-github-google.md](docs/explain/sign-in-github-google.md).
+
 The sign-in page shows "Continue with GitHub / Google" only for a provider whose two values are set in `.env`.
 
 1. **GitHub:** github.com → Settings → Developer settings → OAuth Apps → New OAuth App. Homepage URL

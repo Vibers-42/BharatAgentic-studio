@@ -108,6 +108,8 @@ Never commit `.env` (it is git-ignored).
 
 ### Optional: sign in with GitHub and Google
 
+How it works and what each message means: [docs/explain/sign-in-github-google.md](../explain/sign-in-github-google.md).
+
 Email and password sign-in always works. The **Continue with GitHub / Google** buttons appear only after you add
 that provider's keys:
 
