@@ -37,6 +37,10 @@ describe("translations", () => {
     expect(translate("te", "no.such.key")).toBe("no.such.key");
   });
 
+  it("keeps a missing placeholder when only some values are supplied", () => {
+    expect(translate("en", "tour.step", { n: 2 })).toBe("Step 2 of {total}");
+  });
+
   it("Telugu and Hindi screens are really in their script", () => {
     const script = (s, lo, hiCp) => [...s].some((ch) => ch.codePointAt(0) >= lo && ch.codePointAt(0) <= hiCp);
     expect(script(te.nav.knowledge, 0x0c00, 0x0c7f)).toBe(true);
