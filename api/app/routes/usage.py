@@ -65,7 +65,7 @@ def _query(group_sql, group_name, where, args) -> list[dict]:
     select_group = f"{group_sql} AS grp," if group_sql else ""
     group_by = f"GROUP BY {group_sql} ORDER BY {group_sql}" if group_sql else ""
     sql = (f"SELECT {select_group} {AGGREGATES} FROM usage u JOIN users us ON us.id = u.user_id "
-           f"LEFT JOIN projects p ON p.id = u.project_id WHERE {' AND '.join(where) or 'true'} {group_by}")
+           f"LEFT JOIN projects p ON p.id = u.project_id LEFT JOIN graphs g ON g.id = u.graph_id WHERE {' AND '.join(where) or 'true'} {group_by}")
     with get_conn() as conn:
         rows = conn.execute(sql, args).fetchall()
     out = []
@@ -106,6 +106,14 @@ def by_project(org_id: int | None = None, model: str | None = MODEL, days: int |
                user: User = Depends(current_user)):
     where, args, _ = _filters(user, org_id, None, model, days)
     return _query("coalesce(p.name, 'No project')", "project", where, args)
+
+
+@router.get("/by-agent")
+def by_agent(org_id: int | None = None, project_id: int | None = None, model: str | None = MODEL,
+             days: int | None = DAYS, user: User = Depends(current_user)):
+    """Spend and requests per agent (questions in the project chat, without an agent, are grouped together)."""
+    where, args, _ = _filters(user, org_id, project_id, model, days)
+    return _query("coalesce(g.name, 'Project chat')", "agent", where, args)
 
 
 @router.get("/by-day")

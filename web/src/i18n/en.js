@@ -14,6 +14,7 @@ export default {
     settings: "Settings", status: "System status",
   },
   shell: {
+    spendWarn: "{pct}% of this project's monthly spend limit is used (₹{spent} of ₹{limit}).", spendFull: "This project's monthly spend limit is used up (₹{spent} of ₹{limit}): new questions can only use local models.", spendChange: "Change the limit",
     skip: "Skip to content", mainNav: "Main navigation", workspace: "Workspace", project: "Project",
     personal: "{name} (personal)", createCompany: "+ Create a company…", noProjects: "No projects yet",
     archived: " (archived)", waiting: "Waiting for confirmation: {names}", openMenu: "Open menu", closeMenu: "Close menu",

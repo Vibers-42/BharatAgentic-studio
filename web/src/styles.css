@@ -890,3 +890,8 @@ html, body { overflow-x: hidden; }
 .compare-changes { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
 .compare-changes li { padding: 8px 10px; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,.08)); }
 .compare-changes li strong { color: inherit; }
+
+/* Spend limit banner (80% and full) */
+.spend-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.spend-banner a { margin-left: auto; font-weight: 600; }
+.note.err { color: var(--err); }

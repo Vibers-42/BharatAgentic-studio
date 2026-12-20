@@ -116,6 +116,7 @@ export default {
     delete: "प्रोजेक्ट हटाएँ", companyMember: "कंपनी सदस्य", projectRole: "प्रोजेक्ट भूमिका", add: "प्रोजेक्ट में जोड़ें",
   },
   usage: {
+    costByAgent: "एजेंट के हिसाब से ख़र्च", nRequests: "{n} अनुरोध",
     perDay: "हर दिन के अनुरोध", indiaTime: "भारतीय समय", chart: "चार्ट", table: "तालिका", day: "दिन", requests: "अनुरोध",
     tokens: "टोकन", estCost: "अनुमानित खर्च", failed: "विफल", chartLabel: "पिछले {n} दिनों में हर दिन के अनुरोध",
     dayLabel: "{day}: {n} अनुरोध", nRequests: "{n} अनुरोध", nFailed: "{n} विफल", nTokens: "{n} टोकन",
