@@ -114,6 +114,18 @@ def test_roles_doc_matches_the_matrix():
         assert action in doc, action
 
 
+def test_builder_can_edit_own_agent_but_not_admins(w):
+    builder = w["builder"]
+    created = builder.post("/graphs", json={"project_id": w["proj"], "name": "Builder agent",
+                                            "graph": agent_graph({"s1": w["src"]})})
+    assert created.status_code == 201
+    own_id = created.json()["id"]
+    assert builder.put(f"/graphs/{own_id}", json={"name": "Builder agent v2",
+                                                  "graph": agent_graph({"s1": w["src"]})}).status_code == 200
+    assert builder.put(f"/graphs/{w['graph']}", json={"name": "Refund helper",
+                                                      "graph": agent_graph({"s1": w["src"]})}).status_code == 403
+
+
 # ---------- rate limits ----------
 @pytest.fixture
 def low_limits(monkeypatch):
