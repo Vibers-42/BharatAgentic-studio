@@ -160,8 +160,9 @@ export default function Dashboard({ org, isAdmin }) {
       api(`/usage/by-day${q({})}`),
       api(`/usage/recent${q({ limit: "12" })}`),
       api(`/usage/by-project${q({})}`),
+      api(`/usage/by-agent${q({})}`),
     ])
-      .then(([totals, byModel, byUser, byDay, recent, byProject]) => setData({ totals, byModel, byUser, byDay, recent, byProject }))
+      .then(([totals, byModel, byUser, byDay, recent, byProject, byAgent]) => setData({ totals, byModel, byUser, byDay, recent, byProject, byAgent }))
       .catch((err) => setError(t("usage.cannotLoad", { error: err.message })));
   }, [scope, model, days, org?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -219,6 +220,8 @@ export default function Dashboard({ org, isAdmin }) {
             <Bars title={t("usage.costByModel")} rows={shownByModel} label={(r) => modelName(r.model)} value={(r) => r.cost_inr} format={inr} />
             <Bars title={t("usage.reqByModel")} rows={shownByModel} label={(r) => modelName(r.model)} value={(r) => r.requests} format={compact}
               sub={(r) => (r.errors ? t("usage.nFailed", { n: r.errors }) : "")} />
+            <Bars title={t("usage.costByAgent")} rows={data.byAgent} label={(r) => r.agent} value={(r) => r.cost_inr} format={inr}
+              sub={(r) => t("usage.nRequests", { n: compact(r.requests) })} />
             <Bars title={t("usage.reqByProject")} rows={data.byProject} label={(r) => r.project} value={(r) => r.requests} format={compact} />
             <Bars title={scope === "workspace" ? t("usage.tokByPerson") : t("usage.yourTokens")} rows={data.byUser} label={(r) => r.user} value={(r) => r.input_tokens + r.output_tokens} format={compact} />
           </div>

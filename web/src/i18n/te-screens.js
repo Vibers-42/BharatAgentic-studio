@@ -116,6 +116,7 @@ export default {
     delete: "ప్రాజెక్ట్ తొలగించండి", companyMember: "కంపెనీ సభ్యుడు", projectRole: "ప్రాజెక్ట్ పాత్ర", add: "ప్రాజెక్ట్‌కు జోడించండి",
   },
   usage: {
+    costByAgent: "ఏజెంట్‌వారీ ఖర్చు", nRequests: "{n} అభ్యర్థనలు",
     perDay: "రోజుకు అభ్యర్థనలు", indiaTime: "భారత సమయం", chart: "చార్ట్", table: "పట్టిక", day: "రోజు", requests: "అభ్యర్థనలు",
     tokens: "టోకెన్లు", estCost: "అంచనా ఖర్చు", failed: "విఫలమైనవి", chartLabel: "గత {n} రోజుల్లో రోజుకు అభ్యర్థనలు",
     dayLabel: "{day}: {n} అభ్యర్థనలు", nRequests: "{n} అభ్యర్థనలు", nFailed: "{n} విఫలం", nTokens: "{n} టోకెన్లు",

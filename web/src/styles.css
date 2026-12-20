@@ -897,3 +897,7 @@ html, body { overflow-x: hidden; }
 .test-turn { display: grid; gap: 6px; }
 .test-q { justify-self: end; max-width: 90%; margin: 0; padding: 6px 10px; border-radius: 12px 12px 2px 12px;
   background: var(--accent-soft, rgba(99,102,241,.15)); white-space: pre-wrap; }
+/* Spend limit banner (80% and full) */
+.spend-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.spend-banner a { margin-left: auto; font-weight: 600; }
+.note.err { color: var(--err); }

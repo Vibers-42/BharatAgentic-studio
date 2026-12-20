@@ -30,6 +30,20 @@ function parseHash() {
   return { page: first || "home", arg: rest.join("/") };
 }
 
+// This month's spend of the open project: a banner on every screen at 80% of its limit, and when it is used up.
+function SpendBanner({ project }) {
+  const m = project?.budget?.month;
+  if (!m?.limit || m.ratio == null || m.ratio < 0.8) return null;
+  const full = m.ratio >= 1;
+  return (
+    <div className={`note ${full ? "err" : "warn"} spend-banner`} role={full ? "alert" : "status"}>
+      <Icon name="alert" size={14} />
+      <span>{t(full ? "shell.spendFull" : "shell.spendWarn", { pct: Math.round(m.ratio * 100), spent: m.spent.toFixed(2), limit: m.limit })}</span>
+      {project.can_manage && <a href="#/app/projects">{t("shell.spendChange")}</a>}
+    </div>
+  );
+}
+
 export function go(path) { window.location.hash = `#/${path}`; }
 
 function remember(key, value) { try { localStorage.setItem(key, String(value)); } catch { /* private mode */ } }
@@ -221,6 +235,7 @@ function Shell({ session, screen, reload, themeButton, onSignedOut }) {
             <button className="btn ghost icon-btn sm" onClick={replayTour} aria-label={t("shell.help")} title={t("shell.help")}>?</button></span>
         </header>
         <main id="main" className={`main screen-${screen}`}>
+          <SpendBanner project={project} />
           {screen === "overview" && <Overview {...ctx} />}
           {screen === "projects" && <Projects {...ctx} />}
           {screen === "knowledge" && <Gate project={project}><Knowledge {...ctx} /></Gate>}

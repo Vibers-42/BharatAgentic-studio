@@ -165,3 +165,13 @@ def test_models_endpoint_lists_all_four(alice):
         assert keys[local]["local"] is True and keys[local]["input_per_million_usd"] == 0
     assert keys["groq"]["model_id"] == "openai/gpt-oss-120b" and keys["groq"]["priced"] is True
     assert body["prices_checked_on"] and body["fallback"] == "local" and body["local_only"] is False
+
+
+def test_spend_by_agent(alice, default_graph):
+    gid = alice.post("/graphs", json={"project_id": alice.project, "name": "Front desk helper",
+                                      "graph": default_graph}).json()["id"]
+    ask(alice, default_graph, graph_id=gid)
+    ask(alice, default_graph)  # project chat test run, without a saved agent
+    rows = {r["agent"]: r for r in alice.get(f"/usage/by-agent?project_id={alice.project}").json()}
+    assert rows["Front desk helper"]["requests"] >= 1 and "cost_inr" in rows["Front desk helper"]
+    assert "Project chat" in rows

@@ -115,6 +115,7 @@ export default {
     delete: "Delete project", companyMember: "Company member", projectRole: "Project role", add: "Add to project",
   },
   usage: {
+    costByAgent: "Spend by agent", nRequests: "{n} requests",
     perDay: "Requests per day", indiaTime: "India time", chart: "Chart", table: "Table", day: "Day", requests: "Requests",
     tokens: "Tokens", estCost: "Est. cost", failed: "Failed", chartLabel: "Requests per day over the last {n} days",
     dayLabel: "{day}: {n} requests", nRequests: "{n} requests", nFailed: "{n} failed", nTokens: "{n} tokens",
