@@ -2,27 +2,29 @@
 // Routes live in the URL hash (#/login, #/invite/<token>, #/app/chat ...). Who the user is comes only from the
 // api's /auth/me (the session cookie is HttpOnly); the active workspace and project are UI choices kept in
 // localStorage for convenience, and the api checks access on every request anyway.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { api, setCsrf } from "./api.js";
 import { Invite, Login, Register, SessionEnded } from "./AuthPages.jsx";
-import Builder from "./canvas/Builder.jsx";
-import Chat from "./Chat.jsx";
-import Dashboard from "./Dashboard.jsx";
 import Icon from "./Icon.jsx";
-import Knowledge from "./Knowledge.jsx";
-import Landing from "./Landing.jsx";
-import Members from "./Members.jsx";
 import Overview from "./Overview.jsx";
-import Projects from "./Projects.jsx";
-import Evals from "./Evals.jsx"; // Task 3
-import Analytics from "./Analytics.jsx"; // Task 4
-import Audit from "./Audit.jsx"; // Task 5
-import Settings from "./Settings.jsx";
-import ShareChat from "./ShareChat.jsx"; // Task 1: public share page
-import Status from "./Status.jsx";
 import LangSwitch from "./LangSwitch.jsx"; // Task 6
 import Onboarding, { replayTour } from "./Onboarding.jsx"; // Task 6
 import { t, useLang } from "./i18n/index.js"; // Task 6
+// Screens load when first opened, so the first visit (and a phone opening a share link) downloads far less.
+const Builder = lazy(() => import("./canvas/Builder.jsx"));
+const Chat = lazy(() => import("./Chat.jsx"));
+const Dashboard = lazy(() => import("./Dashboard.jsx"));
+const Knowledge = lazy(() => import("./Knowledge.jsx"));
+const Landing = lazy(() => import("./Landing.jsx"));
+const Members = lazy(() => import("./Members.jsx"));
+const Projects = lazy(() => import("./Projects.jsx"));
+const Evals = lazy(() => import("./Evals.jsx"));
+const Analytics = lazy(() => import("./Analytics.jsx"));
+const Audit = lazy(() => import("./Audit.jsx"));
+const Settings = lazy(() => import("./Settings.jsx"));
+const ShareChat = lazy(() => import("./ShareChat.jsx"));
+const Status = lazy(() => import("./Status.jsx"));
+const Loading = () => <div className="page-pad" aria-busy="true"><div className="skeleton-line" /><div className="skeleton-line" /></div>;
 
 function parseHash() {
   const h = window.location.hash.replace(/^#\/?/, "");
@@ -77,7 +79,7 @@ export default function App() {
 
   const signedIn = (me) => { setCsrf(me.csrf_token); setSession(me); setEnded(false); };
 
-  if (route.page === "share") return <ShareChat arg={route.arg} />; // Task 1: public, no sign-in
+  if (route.page === "share") return <Suspense fallback={<Loading />}><ShareChat arg={route.arg} /></Suspense>; // Task 1: public, no sign-in
   if (session === undefined) return <div className="boot"><span className="spinner" /> {t("common.loading")}</div>;
   const themeButton = <><LangSwitch /><ThemeButton theme={theme} setTheme={setTheme} /></>;
 
@@ -86,7 +88,7 @@ export default function App() {
     if (ended && route.page === "app") return <SessionEnded themeButton={themeButton} />;
     if (route.page === "login" || route.page === "app") return <Login onSignedIn={signedIn} themeButton={themeButton} />;
     if (route.page === "register") return <Register onSignedIn={signedIn} themeButton={themeButton} />;
-    return <Landing themeButton={themeButton} />;
+    return <Suspense fallback={<Loading />}><Landing themeButton={themeButton} /></Suspense>;
   }
   if (route.page !== "app") { go("app/overview"); return null; }
   return <Shell session={session} screen={route.arg || "overview"} reload={loadMe} themeButton={themeButton}
@@ -236,6 +238,7 @@ function Shell({ session, screen, reload, themeButton, onSignedOut }) {
         </header>
         <main id="main" className={`main screen-${screen}`}>
           <SpendBanner project={project} />
+          <Suspense fallback={<Loading />}>
           {screen === "overview" && <Overview {...ctx} />}
           {screen === "projects" && <Projects {...ctx} />}
           {screen === "knowledge" && <Gate project={project}><Knowledge {...ctx} /></Gate>}
@@ -253,6 +256,7 @@ function Shell({ session, screen, reload, themeButton, onSignedOut }) {
           {screen === "members" && <Members {...ctx} />}
           {screen === "settings" && <Settings {...ctx} />}
           {screen === "status" && <Status />}
+          </Suspense>
         </main>
       </div>
       <Onboarding />{/* Task 6: first-run tour */}

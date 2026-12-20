@@ -1,5 +1,6 @@
 // Workspace overview: real counts from the api for the active workspace (personal or company), its projects,
 // and quick actions. Nothing here is sample data.
+import CountUp from "./CountUp.jsx";
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
 import Icon from "./Icon.jsx";
@@ -24,7 +25,7 @@ export default function Overview({ org, projects, setProjectId, session }) {
   const company = org.kind === "company";
   const kpis = info ? [
     ["folder", t("overview.projects"), info.projects],
-    ["knowledge", t("overview.readySources"), `${info.ready_sources}`, t("overview.chunks", { n: info.chunks.toLocaleString() })],
+    ["knowledge", t("overview.readySources"), info.ready_sources, t("overview.chunks", { n: info.chunks.toLocaleString() })],
     ["builder", t("overview.agents"), info.agents],
     ...(company ? [["user", t("overview.members"), info.members, info.pending_members ? t("overview.waiting", { n: info.pending_members }) : null]] : []),
   ] : null;
@@ -44,7 +45,7 @@ export default function Overview({ org, projects, setProjectId, session }) {
       </header>
       <div className="kpi-row">
         {kpis ? kpis.map(([icon, label, value, sub]) => (
-          <div key={label} className="kpi"><span className="kpi-label"><Icon name={icon} size={14} /> {label}</span><strong>{value}</strong>{sub && <small className="muted">{sub}</small>}</div>
+          <div key={label} className="kpi"><span className="kpi-label"><Icon name={icon} size={14} /> {label}</span><strong><CountUp value={value} /></strong>{sub && <small className="muted">{sub}</small>}</div>
         )) : [0, 1, 2, 3].map((i) => <div key={i} className="kpi skeleton" />)}
       </div>
       <div className="grid2">
