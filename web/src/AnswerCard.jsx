@@ -44,19 +44,19 @@ export function ToolCalls({ calls }) {
   if (!calls?.length) return null;
   return (
     <ul className="tool-calls" aria-label={t("answer.toolCalls")}>
-      {calls.map((t, i) => (
-        <li key={i} className={t.pending ? "pending" : t.ok ? "ok" : "err"}>
-          <Icon name={t.tool === "calculator" ? "calculator" : t.tool?.startsWith("sql_") ? "database" : "mcp"} size={14} />
-          <span className="mono">{t.tool?.startsWith("sql_") ? t.tool : `${t.tool}(${toolArgs(t.args)})`}</span>
-          {t.pending ? <span className="muted">{t("answer.running")}</span> : t.ok ? (
-            <span className="tool-out mono" title={t.output}>→ {t.tool === "calculator" ? t.output.split(" = ").pop() : t("answer.resultReturned")}</span>
-          ) : <span className="tool-out err" title={t.error}>✕ {t.error}</span>}
-          {t.ms !== undefined && <span className="muted small">{secs(t.ms)}</span>}
-          {t.tool?.startsWith("sql_") && t.args?.sql && (
-            <details className="sql-detail" open={!!t.table}>
+      {calls.map((c, i) => (
+        <li key={i} className={c.pending ? "pending" : c.ok ? "ok" : "err"}>
+          <Icon name={c.tool === "calculator" ? "calculator" : c.tool?.startsWith("sql_") ? "database" : "mcp"} size={14} />
+          <span className="mono">{c.tool?.startsWith("sql_") ? c.tool : `${c.tool}(${toolArgs(c.args)})`}</span>
+          {c.pending ? <span className="muted">{t("answer.running")}</span> : c.ok ? (
+            <span className="tool-out mono" title={c.output}>→ {c.tool === "calculator" ? c.output.split(" = ").pop() : t("answer.resultReturned")}</span>
+          ) : <span className="tool-out err" title={c.error}>✕ {c.error}</span>}
+          {c.ms !== undefined && <span className="muted small">{secs(c.ms)}</span>}
+          {c.tool?.startsWith("sql_") && c.args?.sql && (
+            <details className="sql-detail" open={!!c.table}>
               <summary>{t("answer.sqlRows")}</summary>
-              <pre className="mono sql-code">{t.args.sql}</pre>
-              {t.table && <ResultTable {...t.table} />}
+              <pre className="mono sql-code">{c.args.sql}</pre>
+              {c.table && <ResultTable {...c.table} />}
             </details>
           )}
         </li>

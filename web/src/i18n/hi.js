@@ -16,6 +16,7 @@ export default {
     settings: "सेटिंग्स", status: "सिस्टम स्थिति",
   },
   shell: {
+    crashed: "इस स्क्रीन पर कुछ गलत हो गया।", reload: "फिर से लोड करें",
     spendWarn: "इस प्रोजेक्ट की मासिक ख़र्च सीमा का {pct}% इस्तेमाल हो चुका है (₹{limit} में से ₹{spent})।", spendFull: "इस प्रोजेक्ट की मासिक ख़र्च सीमा ख़त्म हो गई है (₹{limit} में से ₹{spent}): नए सवाल सिर्फ़ लोकल मॉडल से।", spendChange: "सीमा बदलें",
     skip: "सामग्री पर जाएँ", mainNav: "मुख्य नेविगेशन", workspace: "वर्कस्पेस", project: "प्रोजेक्ट",
     personal: "{name} (निजी)", createCompany: "+ कंपनी बनाएँ…", noProjects: "अभी कोई प्रोजेक्ट नहीं",

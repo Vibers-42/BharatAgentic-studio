@@ -2,7 +2,7 @@
 // Routes live in the URL hash (#/login, #/invite/<token>, #/app/chat ...). Who the user is comes only from the
 // api's /auth/me (the session cookie is HttpOnly); the active workspace and project are UI choices kept in
 // localStorage for convenience, and the api checks access on every request anyway.
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { api, setCsrf } from "./api.js";
 import { Invite, Login, Register, SessionEnded } from "./AuthPages.jsx";
 import Icon from "./Icon.jsx";
@@ -10,6 +10,22 @@ import Overview from "./Overview.jsx";
 import LangSwitch from "./LangSwitch.jsx"; // Task 6
 import Onboarding, { replayTour } from "./Onboarding.jsx"; // Task 6
 import { t, useLang } from "./i18n/index.js"; // Task 6
+// If a screen crashes, show a message with a way back instead of an empty dark page.
+class ScreenGuard extends Component {
+  constructor(props) { super(props); this.state = { failed: false }; }
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error) { console.error(error); }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="page-pad card" role="alert">
+        <p>{t("shell.crashed")}</p>
+        <button className="btn primary" onClick={() => window.location.reload()}>{t("shell.reload")}</button>
+      </div>
+    );
+  }
+}
+
 // After the app is rebuilt, an open tab may ask for a screen file that no longer exists. Reload once to get the
 // new version instead of showing an empty page (sessionStorage stops a reload loop).
 function load(importer) {
@@ -253,6 +269,7 @@ function Shell({ session, screen, reload, themeButton, onSignedOut }) {
         </header>
         <main id="main" className={`main screen-${view}`}>
           <SpendBanner project={project} />
+          <ScreenGuard key={screen}>
           <Suspense fallback={<Loading />}>
           {view === "overview" && <Overview {...ctx} />}
           {view === "projects" && <Projects {...ctx} />}
@@ -272,6 +289,7 @@ function Shell({ session, screen, reload, themeButton, onSignedOut }) {
           {view === "settings" && <Settings {...ctx} />}
           {view === "status" && <Status />}
           </Suspense>
+          </ScreenGuard>
         </main>
       </div>
       <Onboarding />{/* Task 6: first-run tour */}
